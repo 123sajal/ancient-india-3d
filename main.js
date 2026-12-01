@@ -93,7 +93,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
   const hasGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
   const toBitmap = (blob) => (window.createImageBitmap ? createImageBitmap(blob) : Promise.reject(new Error('no ImageBitmap')))
     .catch(() => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }));
-  const emb = window.__EMBED, VERSION = '8';
+  const emb = window.__EMBED, VERSION = '9';
   if (!hasGL2) fail('This browser cannot show the 3D map (WebGL 2 is switched off or not supported). Please open it in an up-to-date Chrome or Safari.');
   else Promise.all([
     emb ? Promise.resolve(emb.geo) : fetchBytes('geo.json?v=' + VERSION).then((b) => b.text()).then(JSON.parse),
@@ -217,8 +217,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       if (state.enabled.mtn) {
         for (const [id, , , c] of RANGES) {
           const hi = state.sel === 'range-' + id;
-          pathRing(c); ctx.strokeStyle = hi ? 'rgba(247,103,7,.6)' : 'rgba(122,74,32,.38)'; ctx.lineWidth = hi ? 26 : 20; ctx.stroke();
-          pathRing(c); ctx.strokeStyle = hi ? '#d9480f' : 'rgba(96,52,18,.9)'; ctx.lineWidth = 4.5; ctx.setLineDash([3, 10]); ctx.stroke(); ctx.setLineDash([]);
+          pathRing(c); ctx.strokeStyle = hi ? 'rgba(247,103,7,.55)' : 'rgba(80,55,30,.16)'; ctx.lineWidth = hi ? 30 : 24; ctx.stroke();
         }
       }
       if (opt.rivers) {
@@ -319,74 +318,137 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     const stickIM = mkIM(stickGeo, stickMat, PLACES.length);
 
     // ---------- 3D mountains: peaks and ridgelines ----------
-    const MTN_COL = {
-      snow: [[0, 0x7a6754], [0.34, 0x958473], [0.5, 0xcfccc6], [0.62, 0xffffff], [1, 0xffffff]],
-      low: [[0, 0x6f8a48], [0.3, 0x9a8a5e], [0.65, 0xb39c76], [1, 0xd2c3a4]],
-    };
-    const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
-    function colAt(stops, t) {
-      let i = 1; while (i < stops.length - 1 && stops[i][0] < t) i++;
-      const [t0, c0] = stops[i - 1], [t1, c1] = stops[i], u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
-      return tmpC.setHex(c0).lerp(tmpC2.setHex(c1), u);
-    }
-    // a small massif: several jagged cones, coloured by height (rock, then snow)
-    function mountainGeo(kind, parts) {
-      const geos = parts.map(([ox, oz, h, r, seg, seed]) => {
-        const g = new THREE.ConeGeometry(r, h, seg, 3); g.translate(0, h / 2, 0);
-        const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
-        for (let i = 0; i < pos.count; i++) {
-          let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-          const t = y / h;
-          if (t > 0.01 && t < 0.99) { const a = Math.atan2(z, x), n = 1 + 0.22 * Math.sin(a * 3 + seed) * Math.cos(a * 2 - seed * 0.7); x *= n; z *= n; y += 0.05 * h * Math.sin(a * 5 + seed); }
-          pos.setXYZ(i, x + ox, y, z + oz);
-          const c = colAt(MTN_COL[kind], Math.max(0, Math.min(1, y))); col.set([c.r, c.g, c.b], i * 3);
-        }
-        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        return g;
-      });
-      const g = mergeGeometries(geos); g.computeVertexNormals(); return g;
-    }
-    const mtnMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const PEAK_PARTS = [[0, 0, 1, 0.62, 7, 1], [0.46, 0.12, 0.62, 0.42, 6, 2.3], [-0.4, -0.16, 0.72, 0.44, 6, 4.1]];
-    const RIDGE_PARTS = [[0, 0, 1, 0.6, 6, 1.7], [0.36, 0.06, 0.62, 0.4, 5, 3.3]];
-    const SNOW_M = 4500;
-    const mtnKind = (h) => (h >= SNOW_M ? 'snow' : 'low');
-    const mtnN = { snow: 0, low: 0 };
-    for (const pl of PLACES) if (pl.f.mtn) mtnN[mtnKind(pl.h || 0)]++;
-    const mtnIM = { snow: mkIM(mountainGeo('snow', PEAK_PARTS), mtnMat, mtnN.snow), low: mkIM(mountainGeo('low', PEAK_PARTS), mtnMat, mtnN.low) };
-    const mtnIdx = { snow: 0, low: 0 };
     const hash01 = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; };
     const YAX = new THREE.Vector3(0, 1, 0);
+    const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const C = (hex) => new THREE.Color(hex);
+    const PAL = {
+      rockD: C(0x6d6259), rock: C(0x8f8579), rockL: C(0xaaa196), snow: C(0xfbfcfd), snowS: C(0xdfe6ee),
+      forest: C(0x648a42), forestL: C(0x87a458), scrub: C(0xa89e68), tan: C(0xbfab86), tanL: C(0xd6c8a8),
+    };
+    const mix = (out, a, b, t) => out.copy(a).lerp(b, Math.max(0, Math.min(1, t)));
+    // colour of a mountain surface from relative height h (0..1), steepness (0 flat..1 cliff), a noise value and kind
+    function paint(out, h, steep, n, snowy) {
+      if (snowy) {
+        mix(out, PAL.rockD, PAL.rock, h * 1.6 + n * 0.3);
+        if (steep < 0.75) mix(out, out, PAL.rockL, 0.25);
+        const line = 0.5 + n * 0.12 - (1 - steep) * 0.12;            // snow lies lower on gentle slopes
+        const s = smooth(line - 0.04, line + 0.05, h);
+        if (s > 0) mix(out, out, steep > 0.8 ? PAL.snowS : PAL.snow, s * (steep > 0.9 ? 0.55 : 1));
+      } else {
+        mix(out, PAL.forest, PAL.forestL, h * 2 + n * 0.4);
+        mix(out, out, PAL.scrub, smooth(0.35, 0.6, h + n * 0.1));
+        mix(out, out, PAL.tan, smooth(0.62, 0.85, h + n * 0.08));
+        if (steep > 0.75) mix(out, out, PAL.rock, (steep - 0.75) * 2.4);
+        mix(out, out, PAL.tanL, smooth(0.9, 1, h));
+      }
+      return out;
+    }
+    const nz = (x, z, s) => Math.sin(x * 7.1 + s) * Math.cos(z * 6.3 - s * 0.7) * 0.5 + Math.sin(x * 13.7 - z * 11.3 + s * 2.1) * 0.3 + Math.sin(x * 23 + z * 19 - s) * 0.2;
+    // one mountain massif on a polar grid: a main summit, two shoulders, radial ridges and gullies
+    function peakGeo(snowy, seed) {
+      const R = 16, A = 40, pos = [], idx = [];
+      const subs = [[0, 0, 1, 1.0], [0.42 * Math.cos(seed), 0.42 * Math.sin(seed), 0.66, 0.62], [0.5 * Math.cos(seed + 2.4), 0.5 * Math.sin(seed + 2.4), 0.54, 0.55]];
+      const H = (x, z) => {
+        const r = Math.hypot(x, z), a = Math.atan2(z, x);
+        let h = 0;
+        for (const [cx, cz, hh, rad] of subs) { const d = Math.hypot(x - cx, z - cz) / rad; if (d < 1) h = Math.max(h, hh * Math.pow(1 - d, 1.25)); }
+        const ridge = 1 - Math.abs(Math.sin(a * 2.5 + seed));          // spurs running down from the top
+        h += 0.09 * (1 - r) * (ridge - 0.5) + 0.035 * nz(x, z, seed) * (1 - r * 0.5);
+        return Math.max(0, h) * (1 - Math.pow(Math.min(1, r), 6));    // edge meets the ground
+      };
+      pos.push(0, H(0, 0), 0);
+      for (let i = 1; i <= R; i++) for (let j = 0; j < A; j++) {
+        const r = Math.pow(i / R, 0.9), a = (j / A) * Math.PI * 2, x = r * Math.cos(a), z = r * Math.sin(a);
+        pos.push(x, H(x, z), z);
+      }
+      for (let j = 0; j < A; j++) idx.push(0, 1 + ((j + 1) % A), 1 + j);
+      for (let i = 1; i < R; i++) for (let j = 0; j < A; j++) {
+        const a = 1 + (i - 1) * A + j, b = 1 + (i - 1) * A + ((j + 1) % A), c = a + A, d = b + A;
+        idx.push(a, b, d, a, d, c);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const nrm = g.attributes.normal, col = new Float32Array(pos.length), out = new THREE.Color();
+      for (let v = 0; v < pos.length / 3; v++) {
+        const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+        paint(out, y, 1 - nrm.getY(v), nz(x * 1.7, z * 1.7, seed + 3), snowy);
+        col.set([out.r, out.g, out.b], v * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      return g;
+    }
+    const mtnMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a241d });
+    const SNOW_M = 4500;
+    const mtnKind = (h) => (h >= SNOW_M ? 'snow' : 'low');
+    // two shapes of each kind so neighbouring peaks don't look identical
+    const MTN_SHAPES = ['snow0', 'snow1', 'low0', 'low1'];
+    const mtnN = Object.fromEntries(MTN_SHAPES.map((s) => [s, 0]));
+    const shapeOf = (pl) => mtnKind(pl.h || 0) + (hash01(pl.id + 's') < 0.5 ? 0 : 1);
+    for (const pl of PLACES) if (pl.f.mtn) mtnN[shapeOf(pl)]++;
+    const mtnIM = Object.fromEntries(MTN_SHAPES.map((s, i) => [s, mkIM(peakGeo(s.startsWith('snow'), 0.9 + i * 1.7), mtnMat, mtnN[s])]));
+    const mtnIdx = Object.fromEntries(MTN_SHAPES.map((s) => [s, 0]));
 
-    // ridgelines: little peaks spaced along each mountain range
-    const RIDGE = [];
-    for (const [id, , , c] of RANGES) {
-      let carry = 0.2;
-      for (let i = 0; i + 1 < c.length; i++) {
-        const [x0, y0] = c[i], [x1, y1] = c[i + 1], len = Math.hypot((x1 - x0) * KX, y1 - y0);
-        for (let d = carry; d < len; d += 0.42) {
-          const u = d / len, lon = x0 + (x1 - x0) * u, lat = y0 + (y1 - y0) * u, key = id + ':' + RIDGE.length;
-          const jit = (hash01(key + 'j') - 0.5) * 0.14;
-          RIDGE.push({ lon: lon + jit, lat: lat - jit * 0.6, v: 0.8 + 0.45 * hash01(key + 'v'), q: new THREE.Quaternion().setFromAxisAngle(YAX, hash01(key) * Math.PI * 2) });
+    // ridgelines: a continuous 3D ridge along each mountain range
+    const ridgeMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1a1612 });
+    const ridgeMatHi = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xd9480f, emissiveIntensity: 0.35 });
+    const ridgeGroup = new THREE.Group(); scene.add(ridgeGroup);
+    const ridgeMesh = {};
+    const PROF = [-1, -0.74, -0.5, -0.26, 0, 0.26, 0.5, 0.74, 1];       // across the ridge
+    function buildRidges() {
+      for (const k in ridgeMesh) { ridgeGroup.remove(ridgeMesh[k]); ridgeMesh[k].geometry.dispose(); }
+      const ex = opt.exag / 22, out = new THREE.Color();
+      for (const [id, , , c] of RANGES) {
+        const seed = hash01(id) * 50;
+        // resample the line every ~0.07 units
+        const pts = [];
+        for (let i = 0; i + 1 < c.length; i++) {
+          const ax = toX(c[i][0]), az = toZ(c[i][1]), bx = toX(c[i + 1][0]), bz = toZ(c[i + 1][1]), len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(len / 0.07));
+          for (let s = 0; s < n; s++) pts.push([ax + (bx - ax) * s / n, az + (bz - az) * s / n]);
         }
-        carry = (carry - len) % 0.42; if (carry < 0) carry += 0.42;
+        pts.push([toX(c[c.length - 1][0]), toZ(c[c.length - 1][1])]);
+        let total = 0; const along = pts.map((p, i) => (total += i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
+        const pos = [], col = [], idx = [], rel = [], snowAt = [];
+        pts.forEach(([x, z], i) => {
+          const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
+          let tx = p1[0] - p0[0], tz = p1[1] - p0[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+          const s = along[i], taper = smooth(0, 0.5, s) * smooth(0, 0.5, total - s);
+          // crest height: a chain of summits and saddles
+          const crest = (0.12 + 0.07 * (0.5 + 0.5 * Math.sin(s * 3.1 + seed)) + 0.06 * Math.max(0, Math.sin(s * 7.3 + seed * 1.7)) + 0.05 * Math.pow(Math.abs(Math.sin(s * 12.7 + seed * 0.3)), 3) + 0.02 * Math.sin(s * 23 + seed)) * ex * taper;
+          const W = (0.3 + 0.05 * Math.sin(s * 2.3 + seed)) * (0.6 + 0.4 * taper);
+          for (const u of PROF) {
+            const off = u * W * (1 + 0.12 * Math.sin(s * 9 + u * 3 + seed)), vx = x - tz * off, vz = z + tx * off;
+            const lon = vx / KX + LONC, lat = LATC - vz, g = Math.max(SEA, groundY(lon, lat));
+            const hr = Math.pow(1 - Math.abs(u), 1.35) * (1 + 0.14 * Math.sin(s * 11 + u * 5 + seed) * Math.abs(u));   // spurs and gullies down the flanks
+            pos.push(vx, g + crest * hr - 0.015, vz);
+            rel.push(hr); snowAt.push(g / (M2U * opt.exag) + crest * hr / (M2U * 22) > 3600);
+          }
+        });
+        const NP = PROF.length;
+        for (let i = 0; i + 1 < pts.length; i++) for (let j = 0; j + 1 < NP; j++) {
+          const a = i * NP + j, b = a + 1, c2 = a + NP, d = c2 + 1;
+          idx.push(a, b, c2, b, d, c2);   // counter-clockwise seen from above
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+        const nrm = g.attributes.normal;
+        for (let v = 0; v < rel.length; v++) {
+          const st = Math.min(1, (1 - nrm.getY(v)) * 1.8), n = nz(pos[v * 3] * 2.3, pos[v * 3 + 2] * 2.3, seed);
+          paint(out, snowAt[v] ? rel[v] * 0.78 - st * 0.1 : rel[v] * 0.92, st, n, snowAt[v]);
+          col.push(out.r, out.g, out.b);
+        }
+        g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        const mesh = new THREE.Mesh(g, ridgeMat); mesh.frustumCulled = false;
+        ridgeMesh[id] = mesh; ridgeGroup.add(mesh);
       }
     }
-    const ridgeIM = { snow: mkIM(mountainGeo('snow', RIDGE_PARTS), mtnMat, RIDGE.length), low: mkIM(mountainGeo('low', RIDGE_PARTS), mtnMat, RIDGE.length) };
-    let ridgeKey = '';
-    function updateRidges(camD) {
-      const on = state.enabled.mtn, f = Math.min(1.6, Math.max(0.65, Math.pow(camD / 35, 0.55)));
-      const key = on ? hVer + ':' + f.toFixed(2) : 'off';
-      if (key === ridgeKey) return;
-      ridgeKey = key;
-      if (!on) { ridgeIM.snow.count = 0; ridgeIM.low.count = 0; return; }
-      const n = { snow: 0, low: 0 };
-      for (const r of RIDGE) {
-        const y = groundY(r.lon, r.lat), metres = y / (M2U * opt.exag), kind = metres >= 3800 ? 'snow' : 'low';
-        const h = 0.2 * r.v * f, w = 0.46 * r.v * f;   // broad and low, so a row reads as a mountain chain
-        ridgeIM[kind].setMatrixAt(n[kind]++, M4.compose(P3.set(toX(r.lon), Math.max(SEA, y) - 0.01, toZ(r.lat)), r.q, S3.set(w, h, w)));
-      }
-      for (const k in n) { ridgeIM[k].count = n[k]; ridgeIM[k].instanceMatrix.needsUpdate = true; }
+    let ridgeH = -1, ridgeSel = null;
+    function updateRidges() {
+      ridgeGroup.visible = !!state.enabled.mtn;
+      if (!ridgeGroup.visible) return;
+      if (ridgeH !== hVer) { buildRidges(); ridgeH = hVer; ridgeSel = undefined; }
+      const sel = state.sel && state.sel.startsWith('range-') ? state.sel.slice(6) : null;
+      if (sel !== ridgeSel) { for (const k in ridgeMesh) ridgeMesh[k].material = k === sel ? ridgeMatHi : ridgeMat; ridgeSel = sel; }
     }
     const headIM = {}, headN = {};
     for (const c of ORDER) { headN[c] = 0; headIM[c] = mkIM(SH[CATS[c].shape], MAT[c], PLACES.filter((p) => p.f[c]).length); }
@@ -395,9 +457,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       for (const c of ORDER) if (pl.f[c]) hi[c] = headN[c]++;
       const pin = { pl, i, hi, pos: new THREE.Vector3(), visible: true, L: 0.6, active: [], sx: 0, sy: 0, vis: false, s: 1 };
       if (pl.f.mtn) {
-        const h = pl.h || 0, kind = mtnKind(h);
+        const h = pl.h || 0, kind = shapeOf(pl);
         // taller peaks get taller mountains (about 0.36 to 0.7 units before zoom scaling)
-        pin.mt = { kind, idx: mtnIdx[kind]++, mh: 0.36 + 0.34 * Math.max(0, Math.min(1, (h - 1000) / 7800)), q: new THREE.Quaternion().setFromAxisAngle(YAX, hash01(pl.id) * Math.PI * 2) };
+        pin.mt = { kind, idx: mtnIdx[kind]++, mh: 0.46 + 0.3 * Math.max(0, Math.min(1, (h - 1000) / 7800)), q: new THREE.Quaternion().setFromAxisAngle(YAX, hash01(pl.id) * Math.PI * 2) };
       }
       pin.label = makeLabel(pin);
       return pin;
@@ -416,7 +478,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     }
     const M4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
     // mountains keep a minimum size, so close up they still look like mountains and not dots
-    const mtnScale = (p, k) => Math.max(k, 0.5 * (k > p.s ? 1.35 : 1));
+    const mtnScale = (p, k) => { const hv = k > p.s ? 1.35 : 1; return Math.min(0.85 * hv, Math.max(k, 0.5 * hv)); };
     function writePin(p) {
       const k = p.visible ? p.s * (p === state.hover || p.pl.id === state.sel ? 1.35 : 1) : 0;
       const mt = p.mt && p.active.includes('mtn') ? p.mt : null;
@@ -425,12 +487,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       if (mt) {
         // a peak is drawn as a 3D mountain instead of a pin; any other layers stack above its summit
         const km = mtnScale(p, k);
-        mtnIM[mt.kind].setMatrixAt(mt.idx, M4.compose(p.pos, mt.q, S3.set(km * 0.62, km * mt.mh, km * 0.62)));
+        mtnIM[mt.kind].setMatrixAt(mt.idx, M4.compose(P3.set(p.pos.x, p.pos.y - 0.02 * km, p.pos.z), mt.q, S3.set(km * 0.36, km * mt.mh * 1.25, km * 0.36)));
         stickIM.setMatrixAt(p.i, ZERO);
         const others = p.active.filter((c) => c !== 'mtn');
         for (const c in p.hi) {
           const j = others.indexOf(c);
-          headIM[c].setMatrixAt(p.hi[c], j < 0 ? ZERO : M4.compose(P3.set(p.pos.x, p.pos.y + mt.mh * km + (0.12 + j * 0.22) * k, p.pos.z), Q0, S3.set(k, k, k)));
+          headIM[c].setMatrixAt(p.hi[c], j < 0 ? ZERO : M4.compose(P3.set(p.pos.x, p.pos.y + mt.mh * 1.25 * km + (0.12 + j * 0.22) * k, p.pos.z), Q0, S3.set(k, k, k)));
         }
         return;
       }
@@ -514,6 +576,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     }
     setView(home());
     controls.addEventListener('change', () => {
+      invalidate();   // zoom is applied inside the wheel handler; without this the frame was skipped
       const t = controls.target, hx = W / 2, hz = H / 2;
       const cx = Math.max(-hx, Math.min(hx, t.x)), cz = Math.max(-hz, Math.min(hz, t.z));
       if (cx !== t.x || cz !== t.z) { const dx = cx - t.x, dz = cz - t.z; t.x = cx; t.z = cz; camera.position.x += dx; camera.position.z += dz; }
@@ -521,7 +584,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
     let fly = null;
     // drop leftover drag/zoom momentum so a fly lands exactly where intended
-    const stopInertia = () => { controls._sphericalDelta?.set(0, 0, 0); controls._panOffset?.set(0, 0, 0); };
+    const stopInertia = () => { controls._sphericalDelta?.set(0, 0, 0); controls._panOffset?.set(0, 0, 0); zoomPend = 0; };
     function flyTo(target, dist) {
       stopInertia();
       const dir = camera.position.clone().sub(controls.target).normalize();
@@ -599,6 +662,38 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       clearTimeout(clickT);
       if (e.pointerType === 'mouse') clickT = setTimeout(act, 260); else act();
     });
+    // smooth wheel zoom towards the cursor (touch pinch still uses OrbitControls)
+    let zoomPend = 0, zoomHasPt = false, lastNow = 0;
+    const zoomPt = new THREE.Vector3(), zDir = new THREE.Vector3();
+    addEventListener('wheel', (e) => {
+      if (!(e.target === canvas || labelsEl.contains(e.target))) return;
+      e.preventDefault(); e.stopPropagation();
+      let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+      if (e.ctrlKey) dy *= 6;                       // trackpad pinch
+      dy = Math.max(-240, Math.min(240, dy));
+      zoomPend = Math.max(-2.5, Math.min(2.5, zoomPend + dy * 0.0024));
+      const g = groundAt(e.clientX, e.clientY);
+      zoomHasPt = !!g;
+      if (g) zoomPt.set(toX(g.lon), Math.max(SEA, groundY(g.lon, g.lat)), toZ(g.lat));
+      fly = null; controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false');
+      invalidate();
+    }, { capture: true, passive: false });
+    function stepZoom(dt) {
+      if (!zoomPend) return false;
+      let step = zoomPend * (1 - Math.exp(-dt * 16));
+      if (Math.abs(zoomPend) < 0.002) step = zoomPend;
+      zoomPend -= step;
+      const d = camera.position.distanceTo(controls.target);
+      const nd = Math.min(controls.maxDistance, Math.max(controls.minDistance, d * Math.exp(step))), s = nd / d;
+      if (Math.abs(s - 1) < 1e-6) { zoomPend = 0; return false; }
+      const P = zoomHasPt ? zoomPt : controls.target, ty = controls.target.y;
+      camera.position.sub(P).multiplyScalar(s).add(P);
+      controls.target.sub(P).multiplyScalar(s).add(P);
+      // keep the orbit centre at its height by sliding it along the view direction
+      zDir.subVectors(controls.target, camera.position).normalize();
+      if (Math.abs(zDir.y) > 0.05) controls.target.addScaledVector(zDir, (ty - controls.target.y) / zDir.y);
+      return true;
+    }
     function resetView() { clearTimeout(clickT); controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); flyHome(); }
     canvas.addEventListener('dblclick', (e) => { e.preventDefault(); resetView(); });
     labelsEl.addEventListener('dblclick', (e) => { e.preventDefault(); resetView(); });
@@ -697,7 +792,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
         if (!p.visible) { p.vis = false; hideLbl(p); writePin(p); continue; }
         const s = Math.min(1.3, Math.max(0.05, Math.pow(camera.position.distanceTo(p.pos) / 40, 0.92)));
         p.s = s; writePin(p);
-        const top = project(p.pos.x, p.pos.y + (p.mt && p.active.includes('mtn') ? p.mt.mh * mtnScale(p, s) + 0.06 * s + 0.22 * s * (p.active.length - 1) : (p.L + 0.16) * s), p.pos.z);
+        const top = project(p.pos.x, p.pos.y + (p.mt && p.active.includes('mtn') ? p.mt.mh * 1.25 * mtnScale(p, s) + 0.05 * s + 0.22 * s * (p.active.length - 1) : (p.L + 0.16) * s), p.pos.z);
         const base = project(p.pos.x, p.pos.y, p.pos.z);
         p.sx = top.x; p.sy = top.y; p.bx = base.x; p.by = base.y; p.vis = top.ok && top.x > -40 && top.x < VW + 40 && top.y > -40 && top.y < VH + 40;
         if (!p.vis) { hideLbl(p); continue; }
@@ -793,6 +888,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     function frame(now) {
       requestAnimationFrame(frame);
       let moving = false;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000)); lastNow = now;
+      if (stepZoom(dt)) moving = true;
       if (fly) {
         const t = Math.min(1, (now - fly.t0) / fly.dur), k = ease(t);
         controls.target.lerpVectors(fly.st, fly.end.t, k);
@@ -808,7 +905,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       if (!dirty && !moving) return;
       dirty = false;
       placeLabels();
-      updateRidges(camera.position.distanceTo(controls.target));
+      updateRidges();
       if (sp && sp.visible) {
         ring.visible = true; ring.position.set(sp.pos.x, sp.pos.y + 0.012, sp.pos.z);
         const pulse = pulsing ? 1 + 0.25 * Math.sin((now - selT) / 260) : 1;
