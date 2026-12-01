@@ -90,7 +90,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
   const hasGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
   const toBitmap = (blob) => (window.createImageBitmap ? createImageBitmap(blob) : Promise.reject(new Error('no ImageBitmap')))
     .catch(() => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }));
-  const emb = window.__EMBED, VERSION = '6';
+  const emb = window.__EMBED, VERSION = '7';
   if (!hasGL2) fail('This browser cannot show the 3D map (WebGL 2 is switched off or not supported). Please open it in an up-to-date Chrome or Safari.');
   else Promise.all([
     emb ? Promise.resolve(emb.geo) : fetchBytes('geo.json?v=' + VERSION).then((b) => b.text()).then(JSON.parse),
@@ -338,11 +338,14 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
 
     // ---------- labels ----------
+    // a mouse click waits a moment so a double-click (reset view) doesn't also select something
+    let clickT = 0;
+    const later = (e, fn) => { clearTimeout(clickT); if (e.detail >= 1 && e.pointerType !== 'touch' && e.pointerType !== 'pen') clickT = setTimeout(fn, 260); else fn(); };
     function makeLabel(pin) {
       const el = document.createElement('button');
       el.className = 'lbl'; el.type = 'button';
       el.innerHTML = `<span class="dots"></span><span class="nm">${esc(pin.pl.n)}</span>`;
-      el.addEventListener('click', (e) => { e.stopPropagation(); select(pin.pl.id, true); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); later(e, () => select(pin.pl.id, true)); });
       el.addEventListener('pointerenter', () => { state.hover = pin; invalidate(); });
       el.addEventListener('pointerleave', () => { if (state.hover === pin) { state.hover = null; invalidate(); } });
       labelsEl.appendChild(el);
@@ -358,20 +361,20 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       for (const c of lines) for (const [x, y] of c) { const d = (x - lon) ** 2 + (y - lat) ** 2; if (d < bd) { bd = d; best = [x, y]; } }
       const el = document.createElement('button'); el.type = 'button'; el.className = 'rvl';
       el.innerHTML = `<b>${esc(RIVERS[k].now)}</b><span>${esc(rvLine(k))}</span>`;
-      el.addEventListener('click', (e) => { e.stopPropagation(); select('river-' + k, true); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); later(e, () => select('river-' + k, true)); });
       labelsEl.appendChild(el);
       return { k, lon: best[0], lat: best[1], el, w: 0, vis: false, minor: !!minor };
     });
     const rangeLabels = RANGES.map(([id, n, , c]) => {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'rgl'; el.textContent = n;
-      el.addEventListener('click', (e) => { e.stopPropagation(); select('range-' + id, true); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); later(e, () => select('range-' + id, true)); });
       labelsEl.appendChild(el);
       const m = midPt(c);
       return { id, lon: m[0], lat: m[1], el, w: 0, vis: false };
     });
     const stateLabels = REG.map((r) => {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'stl'; el.textContent = r.id === 'dadra-and-nagar-haveli-and-daman-and-diu' ? 'Daman, Diu & DNH' : r.n.replace(/ and /g, ' & ').replace(' Capital Territory', '');
-      el.addEventListener('click', (e) => { e.stopPropagation(); selectRegion(r.id, true); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); later(e, () => selectRegion(r.id, true)); });
       labelsEl.appendChild(el);
       return { r, el, w: 0, vis: false };
     });
@@ -407,7 +410,10 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     });
 
     let fly = null;
+    // drop leftover drag/zoom momentum so a fly lands exactly where intended
+    const stopInertia = () => { controls._sphericalDelta?.set(0, 0, 0); controls._panOffset?.set(0, 0, 0); };
     function flyTo(target, dist) {
+      stopInertia();
       const dir = camera.position.clone().sub(controls.target).normalize();
       const d = dist ?? camera.position.distanceTo(controls.target);
       const end = { t: target.clone(), p: target.clone().add(dir.multiplyScalar(d)) };
@@ -415,6 +421,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       fly = { t0: performance.now(), dur: 950, st: controls.target.clone(), sp: camera.position.clone(), end };
     }
     function flyHome() {
+      stopInertia();
       const v = home();
       const p = new THREE.Vector3(v.t.x + v.d * Math.sin(v.polar) * Math.sin(v.az), v.t.y + v.d * Math.cos(v.polar), v.t.z + v.d * Math.sin(v.polar) * Math.cos(v.az));
       if (reduceMotion) { setView(v); return; }
@@ -447,21 +454,39 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
 
     // ---------- picking ----------
     let down = null;
-    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); });
+    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; fly = null; controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); });
     canvas.addEventListener('pointermove', (e) => {
-      if (e.buttons) return;
-      const p = pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 24 : 14);
-      if (p !== state.hover) { state.hover = p; canvas.style.cursor = p ? 'pointer' : 'grab'; invalidate(); }
+      if (e.buttons) { if (canvas.style.cursor !== 'grabbing') canvas.style.cursor = 'grabbing'; return; }
+      const R = e.pointerType === 'touch' ? 24 : 11, x = e.clientX, y = e.clientY, h = state.hover;
+      let p = pick(x, y, R);
+      // stickiness: keep the current pin unless the cursor clearly moved to another one
+      if (h && h.vis && p !== h && pinDist(h, x, y) < R + 5 && (!p || pinDist(p, x, y) > pinDist(h, x, y) - 4)) p = h;
+      const cur = p ? 'pointer' : 'grab';
+      if (canvas.style.cursor !== cur) canvas.style.cursor = cur;
+      if (p !== state.hover) { state.hover = p; invalidate(); }
     });
-    canvas.addEventListener('pointerleave', () => { if (state.hover) { state.hover = null; invalidate(); } });
+    canvas.addEventListener('pointerleave', (e) => {
+      // moving onto a pin's own label is not leaving that pin
+      if (e.relatedTarget && state.hover && e.relatedTarget.closest && e.relatedTarget.closest('.lbl') === state.hover.label) return;
+      if (state.hover) { state.hover = null; invalidate(); }
+    });
     canvas.addEventListener('pointerup', (e) => {
+      canvas.style.cursor = state.hover ? 'pointer' : 'grab';
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
-      const p = pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 24 : 14);
-      if (p) { select(p.pl.id, true); return; }
-      const g = groundAt(e.clientX, e.clientY);
-      const r = g && regionAt(g.lon, g.lat);
-      if (r) selectRegion(r.id, false);
+      const x = e.clientX, y = e.clientY, touch = e.pointerType === 'touch';
+      const act = () => {
+        const p = pick(x, y, touch ? 24 : 11);
+        if (p) { select(p.pl.id, true); return; }
+        const g = groundAt(x, y);
+        const r = g && regionAt(g.lon, g.lat);
+        if (r) selectRegion(r.id, false);
+      };
+      clearTimeout(clickT);
+      if (e.pointerType === 'mouse') clickT = setTimeout(act, 260); else act();
     });
+    function resetView() { clearTimeout(clickT); controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); flyHome(); }
+    canvas.addEventListener('dblclick', (e) => { e.preventDefault(); resetView(); });
+    labelsEl.addEventListener('dblclick', (e) => { e.preventDefault(); resetView(); });
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
     function groundAt(cx, cy) {
       ndc.set(cx / VW * 2 - 1, -(cy / VH) * 2 + 1); ray.setFromCamera(ndc, camera);
@@ -476,11 +501,12 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       const lon = x / KX + LONC, lat = LATC - z;
       return lon < LON0 || lon > LON1 || lat < LAT0 || lat > LAT1 ? null : { lon, lat };
     }
+    const pinDist = (p, x, y) => Math.min(Math.hypot(p.sx - x, p.sy - y), Math.hypot(p.bx - x, p.by - y) + 6);
     function pick(x, y, r) {
       let best = null, bd = r;
       for (const p of pins) {
         if (!p.vis) continue;
-        const d = Math.min(Math.hypot(p.sx - x, p.sy - y), Math.hypot(p.bx - x, p.by - y) + 6);
+        const d = pinDist(p, x, y);
         if (d < bd) { bd = d; best = p; }
       }
       return best;
@@ -505,7 +531,8 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
         const base = project(p.pos.x, p.pos.y, p.pos.z);
         p.sx = top.x; p.sy = top.y; p.bx = base.x; p.by = base.y; p.vis = top.ok && top.x > -40 && top.x < VW + 40 && top.y > -40 && top.y < VH + 40;
         if (!p.vis) { hideLbl(p); continue; }
-        const pri = p.pl.id === state.sel ? -2 : p === state.hover ? -1 : p.pl.p;
+        // hover never changes the layout (a moving label under the cursor caused an enter/leave loop)
+        const pri = p.pl.id === state.sel ? -2 : p.pl.p;
         if (!opt.labels && pri >= 0) { hideLbl(p); continue; }
         if (pri === 3 && camD > 30) { hideLbl(p); continue; }
         cand.push({ p, pri });
@@ -559,14 +586,35 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
         const p = c.p, el = p.label;
         if (!p.lv) { el.style.display = ''; p.lv = true; }
         if (!p.w) { p.w = el.offsetWidth; p.h = el.offsetHeight; }
-        let rect = { x: p.sx + 7, y: p.sy - p.h / 2, w: p.w, h: p.h };
-        if (c.pri >= 0 && hit(rect)) { rect = { x: p.sx - p.w - 7, y: p.sy - p.h / 2, w: p.w, h: p.h }; if (hit(rect)) { hideLbl(p); continue; } }
+        // keep the side the label was last on, so labels don't hop left/right
+        const sides = p.side === 'L' ? ['L', 'R'] : ['R', 'L'];
+        let rect = null;
+        for (const sd of sides) {
+          const t = { x: sd === 'R' ? p.sx + 7 : p.sx - p.w - 7, y: p.sy - p.h / 2, w: p.w, h: p.h };
+          if (!hit(t)) { rect = t; break; }
+        }
+        if (!rect) {
+          if (c.pri >= 0) { hideLbl(p); continue; }
+          rect = { x: sides[0] === 'R' ? p.sx + 7 : p.sx - p.w - 7, y: p.sy - p.h / 2, w: p.w, h: p.h };
+        }
+        p.side = rect.x < p.sx ? 'L' : 'R';
         placed.push({ x: rect.x - 2, y: rect.y - 1, w: rect.w + 4, h: rect.h + 2 });
         placed.push({ x: p.sx - 6, y: p.sy - 6, w: 12, h: 12 });
         mv(p, el, rect.x, rect.y);
-        if (p.on !== c.pri < 0) { p.on = c.pri < 0; el.classList.toggle('on', p.on); }
+        setOn(p, c.pri < 0 || p === state.hover);
+      }
+      // hovered pin whose label was decluttered: float it on top without moving anything else
+      const hv = state.hover;
+      if (hv && hv.vis && hv.visible) {
+        if (!hv.lv) {
+          hv.label.style.display = ''; hv.lv = true;
+          if (!hv.w) { hv.w = hv.label.offsetWidth; hv.h = hv.label.offsetHeight; }
+          mv(hv, hv.label, hv.side === 'L' ? hv.sx - hv.w - 7 : hv.sx + 7, hv.sy - hv.h / 2);
+        }
+        setOn(hv, true);
       }
     }
+    function setOn(p, on) { if (p.on !== on) { p.on = on; p.label.classList.toggle('on', on); } }
     function mv(o, el, x, y) { const t = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`; if (o.t !== t) { el.style.transform = t; o.t = t; } }
     function hideLbl(p) { if (p.lv !== false) { p.label.style.display = 'none'; p.lv = false; } }
 
@@ -666,7 +714,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       el.checked = opt[k];
       el.addEventListener('change', () => { opt[k] = el.checked; if (k !== 'labels' && k !== 'rnames') drawMap(); invalidate(); });
     }
-    $('#reset').addEventListener('click', () => { controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); flyHome(); });
+    $('#reset').addEventListener('click', resetView);
     $('#spin').addEventListener('click', (e) => { controls.autoRotate = !controls.autoRotate; invalidate(); e.currentTarget.setAttribute('aria-pressed', String(controls.autoRotate)); });
     $('#optbtn').addEventListener('click', (e) => { const o = document.body.classList.toggle('opts-open'); e.currentTarget.setAttribute('aria-expanded', String(o)); resize(); });
 

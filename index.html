@@ -22,7 +22,7 @@ body{background:radial-gradient(120% 95% at 42% 42%,var(--bg2),var(--bg));color:
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;user-select:none;-webkit-user-select:none}
 .lbl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:1px 8px 1px 5px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:600 12.5px/1.4 Mukta,sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 1px 3px rgba(40,25,10,.2)}
 .lbl .dots{display:flex;gap:2px}.lbl .dots i{width:8px;height:8px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .lbl.on{border-color:var(--ink);z-index:2}
@@ -196,7 +196,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
     <label><input type="checkbox" id="o-states"> States</label>
     <label><input type="checkbox" id="o-regions"> Janapadas</label>
   </div>
-  <div class="btns"><button id="reset" type="button">Reset view</button><button id="spin" type="button" aria-pressed="false">Spin</button></div>
+  <div class="btns"><button id="reset" type="button" title="Or double-click the map">Reset view</button><button id="spin" type="button" aria-pressed="false">Spin</button></div>
   <div class="key"><span><i class="k1"></i>India</span><span><i class="k2"></i>River (Rigvedic name below)</span><span><i class="k3"></i>Old channel</span><span><i class="k4"></i>Janapada (approx.)</span></div>
 </div>
 <aside id="panel" class="card" aria-label="Sites">
@@ -204,8 +204,8 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   <label class="search"><input id="q" type="search" placeholder="Search places, rivers, finds…" autocomplete="off" aria-label="Search sites"></label>
   <div id="pbody"></div>
 </aside>
-<p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · click a pin, river, range or state for details</p>
+<p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · double-click to reset view · click a pin, river, range or state for details</p>
 <div id="loader"><div class="lcard"><b>Building the relief model…</b><div class="bar"><i id="loadbar"></i></div><span id="loadtxt">Loading terrain</span><span class="slow">Still loading? Reload the page, or open it in Chrome or Safari. Previews inside the Google Drive or Files app can’t run the 3D map.</span></div></div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
