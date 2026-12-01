@@ -1,0 +1,16 @@
+{
+  "name": "ancient-india-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive 3D relief map of ancient Indian sites (three.js)",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=docs/app.js && cp src/index.html docs/index.html",
+    "serve": "python3 -m http.server 8000 --directory docs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0"
+  }
+}

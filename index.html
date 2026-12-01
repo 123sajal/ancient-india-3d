@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ancient India in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&family=Rozha+One&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a site-museum relief model for students — calm, exact, exam-ready facts.
+   IDEA: the sandstone relief table in an archaeology gallery, studded with coloured pins.
+   PICTURE: the 3D terrain block of the subcontinent fills the screen; every site is a pin standing on it.
+   COLOUR and TYPE: sandstone ground, terracotta ink, seven layer colours; Rozha One for names, Mukta for text.
+   LAYOUT: full-bleed model; title + layer chips top-left, site panel right (bottom sheet on phones), options bottom-left. */
+:root{color-scheme:light;--bg:#ece1cf;--bg2:#f8f1e5;--ink:#2b2019;--muted:#6c5c4d;--card:rgba(253,249,242,.98);--line:#dccbb4;--accent:#a33d17;--chip:#fffdf9;--hov:rgba(120,80,40,.08);--rl:#2a43a8;--rv:#1d5f99}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171310;--bg2:#2b231d;--ink:#f2e9dd;--muted:#bcab98;--card:rgba(33,27,23,.98);--line:#463a31;--accent:#f39a6c;--chip:#2a231e;--hov:rgba(255,230,200,.07);--rl:#a9b9ff;--rv:#93c8f2}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#171310;--bg2:#2b231d;--ink:#f2e9dd;--muted:#bcab98;--card:rgba(33,27,23,.98);--line:#463a31;--accent:#f39a6c;--chip:#2a231e;--hov:rgba(255,230,200,.07);--rl:#a9b9ff;--rv:#93c8f2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 95% at 42% 42%,var(--bg2),var(--bg));color:var(--ink);font:15px/1.5 Mukta,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:1px 8px 1px 5px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:600 12.5px/1.4 Mukta,sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 1px 3px rgba(40,25,10,.2)}
+.lbl .dots{display:flex;gap:2px}.lbl .dots i{width:8px;height:8px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.lbl.on{border-color:var(--ink);z-index:2}
+.rlbl{position:absolute;left:0;top:0;font:21px/1 "Rozha One",Georgia,serif;color:var(--rl);text-shadow:0 0 3px var(--bg2),0 0 9px var(--bg2);white-space:nowrap}
+.rvl{position:absolute;left:0;top:0;display:grid;justify-items:center;line-height:1.1;white-space:nowrap;color:var(--rv);text-shadow:0 0 2px var(--bg2),0 0 6px var(--bg2),0 0 10px var(--bg2)}
+.rvl b{font:italic 600 13.5px Mukta,sans-serif}.rvl span{font:500 11.5px Mukta,sans-serif;opacity:.95}
+.card{position:fixed;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 32px rgba(40,25,10,.16);}
+#top{right:16px;top:16px;width:368px;padding:14px 16px 12px}
+.tt{display:flex;align-items:center;gap:10px}
+h1{font:400 32px/1.05 "Rozha One",Georgia,serif;margin:0;text-wrap:balance}
+.lead{margin:6px 0 10px;color:var(--muted);font-size:14.5px;line-height:1.45}
+.chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chips{display:contents}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:3px 10px 3px 8px;border-radius:999px;border:1.5px solid var(--c);background:var(--chip);font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.chip b{font-weight:500;color:var(--muted);font-size:12.5px}
+.chip[aria-pressed=false]{border-color:var(--line);color:var(--muted);background:transparent}
+.chip[aria-pressed=false] .ic{opacity:.35}
+.ic{width:14px;height:14px;flex:none}
+.link{flex:none;border:0;background:none;color:var(--accent);font-weight:600;font-size:13.5px;min-height:36px;padding:0 6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#optbtn{display:none;margin-left:auto;border:1px solid var(--line);background:var(--chip);border-radius:999px;min-height:36px;padding:0 12px;font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}
+#opts{left:16px;bottom:16px;width:300px;padding:12px 14px}
+.rng{display:grid;grid-template-columns:auto 1fr 3.2em;align-items:center;gap:10px;font-weight:600;font-size:14px}
+.rng output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;margin:4px 0 6px}
+.tg label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;cursor:pointer}
+.tg input{width:17px;height:17px;accent-color:var(--accent);margin:0}
+.btns{display:flex;gap:8px}
+.btns button{flex:1;min-height:38px;border:1px solid var(--line);background:var(--chip);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
+.btns button[aria-pressed=true]{background:var(--ink);color:var(--bg2);border-color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{display:inline-block;width:20px;height:0;border-top:3px solid}
+.k1{border-color:#8c3412!important}.k2{border-color:#3d84bd!important}.k3{border-top-style:dashed!important;border-color:#3d84bd!important}
+.k4{height:10px!important;border:1.5px dashed #2f4abe!important;background:rgba(59,91,219,.15);border-radius:6px}
+#panel{right:16px;top:var(--ptop,250px);bottom:16px;width:368px;display:flex;flex-direction:column;overflow:hidden}
+.sheetbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:none;padding:12px 16px 4px;text-align:left;pointer-events:none;font:400 22px/1.1 "Rozha One",Georgia,serif}
+.chev{display:none;width:12px;height:12px;border-right:2.5px solid var(--muted);border-bottom:2.5px solid var(--muted);transform:rotate(-135deg) translate(-2px,-2px)}
+.search{display:block;padding:6px 16px 8px}.search[hidden]{display:none}
+.search input{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);font:16px Mukta,sans-serif;padding:6px 12px}
+#pbody{flex:1;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
+.grp h3{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:16px;font-weight:700}
+.grp h3 small{margin-left:auto;color:var(--muted);font-weight:500;font-size:13px}
+.era{margin:0 0 4px;color:var(--muted);font-size:13px}
+.grp ul,.near{list-style:none;margin:0;padding:0}
+.grp li button,.near button{width:100%;display:flex;align-items:baseline;gap:8px;min-height:36px;padding:6px 8px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer}
+.grp li button:hover,.near button:hover{background:var(--hov)}
+.grp .nm,.near .nm{font-weight:600;flex:none;max-width:60%}
+.ar{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto;text-align:right}
+.near button{align-items:center}.near .ic{width:12px;height:12px}
+.back{border:0;background:none;color:var(--accent);font-weight:600;min-height:36px;padding:0;cursor:pointer}
+#pbody h2{font:400 32px/1.08 "Rozha One",Georgia,serif;margin:4px 0 2px;text-wrap:balance}
+.loc{margin:0 0 12px;color:var(--muted);font-size:14px}
+.facet{border-left:4px solid var(--c);background:var(--hov);border-radius:0 10px 10px 0;padding:8px 12px 10px;margin:0 0 10px}
+.facet h4{display:flex;align-items:center;gap:7px;margin:0 0 2px;font-size:14.5px;font-weight:700}
+.facet p{margin:0;font-size:15.5px;line-height:1.5}
+.facet h6{margin:8px 0 2px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.uf{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:5px}
+.uf li{font-size:13.5px;line-height:1.3;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.rivers{border-left:4px solid #3d84bd;background:var(--hov);border-radius:0 10px 10px 0;padding:8px 12px 6px;margin:0 0 10px}
+.rivers h4{display:flex;align-items:center;gap:7px;margin:0 0 4px;font-size:14.5px;font-weight:700}
+.rvrow{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:6px 0;border-top:1px solid var(--line)}
+.rvrow:first-of-type{border-top:0}
+.rvn,.rvv{display:grid}.rvn b{font-size:16px}.rvv em{font:italic 600 16px Mukta,sans-serif;color:var(--rv)}
+.rvn span,.rvv span{font-size:12px;color:var(--muted)}.rvv .nr{font-size:13.5px;padding-top:2px}
+.rvrow p{grid-column:1/-1;margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.rvref table{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px;color:var(--ink)}
+.rvref th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:4px 0;border-bottom:1px solid var(--line)}
+.rvref td{padding:5px 0;border-bottom:1px solid var(--line)}.rvref em{color:var(--rv);font-weight:600}
+#pbody h5{margin:16px 0 2px;font-size:13px;color:var(--muted);font-weight:600}
+.empty{color:var(--muted);padding:20px 4px}
+.about{margin-top:18px;border-top:1px solid var(--line);padding-top:10px;font-size:13.5px;color:var(--muted)}
+.about summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.about p{margin:6px 0}
+#hint{position:fixed;left:330px;right:400px;bottom:18px;margin:0;text-align:center;font-size:13px;color:var(--muted);pointer-events:none;text-shadow:0 0 6px var(--bg2)}
+#loader{position:fixed;inset:0;display:grid;place-items:center;transition:opacity .5s;z-index:9}
+#loader.done{opacity:0;pointer-events:none}
+.lcard{display:grid;gap:10px;justify-items:center;font-size:15px;color:var(--muted)}
+.lcard b{font:400 26px "Rozha One",Georgia,serif;color:var(--ink)}
+.slow{opacity:0;max-width:320px;text-align:center;font-size:13.5px;line-height:1.45;animation:slowin .4s 9s forwards}@keyframes slowin{to{opacity:1}}
+#loader.fail .bar,#loader.fail .slow{display:none}#loader.fail{pointer-events:auto}#loader.fail #loadtxt{max-width:320px;text-align:center;color:var(--ink)}
+.bar{width:220px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:4%;background:var(--accent);transition:width .2s}
+@media (max-width:1360px){#hint{display:none}}
+@media (max-width:899px){
+  #top{left:8px;right:8px;top:8px;width:auto;padding:10px 12px 8px;border-radius:12px}
+  h1{font-size:24px}
+  .lead{display:none}
+  #optbtn{display:block}
+  .chiprow{flex-wrap:nowrap;overflow-x:auto;margin:8px -12px 0;padding:0 12px 4px;scrollbar-width:none}
+  .chiprow::-webkit-scrollbar{display:none}
+  #opts{display:none;left:8px;right:8px;width:auto;bottom:72px}
+  body.opts-open #opts{display:block}
+  body.sheet-open #opts{bottom:calc(54vh + 8px)}
+  #panel{left:0;right:0;bottom:0;top:auto;width:auto;height:62px;border-radius:16px 16px 0 0;transition:height .25s}
+  body.sheet-open #panel{height:54vh}
+  .sheetbtn{pointer-events:auto;cursor:pointer;padding:16px 18px 14px;font-size:20px}
+  .chev{display:block}
+  body.sheet-open .chev{transform:rotate(45deg) translate(-2px,-2px)}
+  .lbl{font-size:12px}
+  .rlbl{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){#panel,#loader,.bar i{transition:none}.slow{animation-duration:0s}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Interactive 3D relief map of the Indian subcontinent showing ancient sites"></canvas>
+<div id="labels"></div>
+<header id="top" class="card">
+  <div class="tt"><h1>Ancient India in 3D</h1><button id="optbtn" type="button" aria-expanded="false" aria-controls="opts">Map options</button></div>
+  <p class="lead">Stone Age camps to the sixteen Mahajanapadas, on a relief model of the subcontinent. Tap a layer to show or hide it.</p>
+  <div class="chiprow"><div id="chips" class="chips" role="group" aria-label="Layers"></div><button id="allcats" class="link" type="button">Hide all</button></div>
+</header>
+<div id="opts" class="card">
+  <label class="rng">Relief <input id="exag" type="range" min="0" max="45" step="1" value="22"><output id="exagout">×22</output></label>
+  <div class="tg">
+    <label><input type="checkbox" id="o-labels"> Labels</label>
+    <label><input type="checkbox" id="o-rivers"> Rivers</label>
+    <label><input type="checkbox" id="o-rnames"> River names</label>
+    <label><input type="checkbox" id="o-borders"> Borders</label>
+    <label><input type="checkbox" id="o-states"> State lines</label>
+    <label><input type="checkbox" id="o-regions"> Janapadas</label>
+  </div>
+  <div class="btns"><button id="reset" type="button">Reset view</button><button id="spin" type="button" aria-pressed="false">Spin</button></div>
+  <div class="key"><span><i class="k1"></i>India</span><span><i class="k2"></i>River (Rigvedic name below)</span><span><i class="k3"></i>Old channel</span><span><i class="k4"></i>Janapada (approx.)</span></div>
+</div>
+<aside id="panel" class="card" aria-label="Sites">
+  <button id="sheetbtn" class="sheetbtn" type="button" aria-expanded="false"><span id="ptitle">All sites</span><span class="chev"></span></button>
+  <label class="search"><input id="q" type="search" placeholder="Search sites, rulers, finds…" autocomplete="off" aria-label="Search sites"></label>
+  <div id="pbody"></div>
+</aside>
+<p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · click a pin for details</p>
+<div id="loader"><div class="lcard"><b>Building the relief model…</b><div class="bar"><i id="loadbar"></i></div><span id="loadtxt">Loading terrain</span><span class="slow">Still loading? Reload the page, or open it in Chrome or Safari. Previews inside the Google Drive or Files app can’t run the 3D map.</span></div></div>
+<script src="app.js"></script>
+</body>
+</html>
