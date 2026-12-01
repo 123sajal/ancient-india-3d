@@ -89,6 +89,18 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 .rvn,.rvv{display:grid}.rvn b{font-size:16px}.rvv em{font:italic 600 16px Mukta,sans-serif;color:var(--rv)}
 .rvn span,.rvv span{font-size:12px;color:var(--muted)}.rvv .nr{font-size:13.5px;padding-top:2px}
 .rvrow p{grid-column:1/-1;margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.bystate{display:grid;gap:4px;margin:6px 0 4px;font-size:13px;font-weight:600;color:var(--muted)}
+.bystate select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);font:16px Mukta,sans-serif;padding:6px 10px}
+.rstats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.rstats span{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 8px;border-radius:999px;border:1.5px solid var(--c);background:var(--chip);font-size:13.5px;white-space:nowrap}
+.rstats b{font-weight:700}
+.jpl,.kf{list-style:none;margin:4px 0 0;padding:0}
+.jpl li{padding:5px 0;border-top:1px solid var(--line);font-size:15px}.jpl li:first-child{border-top:0}
+.lnk{border:0;background:none;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.kf button{width:100%;display:grid;gap:1px;text-align:left;border:0;background:none;padding:6px 0;border-top:1px solid var(--line);cursor:pointer;font-size:14.5px}
+.kf li:first-child button{border-top:0}.kf button span{color:var(--muted);font-size:13.5px}
+.rvv em.anc{color:var(--ink)}
+.inreg{margin:-6px 0 12px;font-size:14px;color:var(--muted)}
 .rvref table{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px;color:var(--ink)}
 .rvref th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:4px 0;border-bottom:1px solid var(--line)}
 .rvref td{padding:5px 0;border-bottom:1px solid var(--line)}.rvref em{color:var(--rv);font-weight:600}
@@ -132,7 +144,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 <div id="labels"></div>
 <header id="top" class="card">
   <div class="tt"><h1>Ancient India in 3D</h1><button id="optbtn" type="button" aria-expanded="false" aria-controls="opts">Map options</button></div>
-  <p class="lead">Stone Age camps to the sixteen Mahajanapadas, on a relief model of the subcontinent. Tap a layer to show or hide it.</p>
+  <p class="lead">Stone Age camps to the sixteen Mahajanapadas, on a relief model of the subcontinent. Tap a layer to show or hide it, or tap any state to see everything in it.</p>
   <div class="chiprow"><div id="chips" class="chips" role="group" aria-label="Layers"></div><button id="allcats" class="link" type="button">Hide all</button></div>
 </header>
 <div id="opts" class="card">
@@ -153,7 +165,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   <label class="search"><input id="q" type="search" placeholder="Search sites, rulers, finds…" autocomplete="off" aria-label="Search sites"></label>
   <div id="pbody"></div>
 </aside>
-<p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · click a pin for details</p>
+<p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · click a pin or a state for details</p>
 <div id="loader"><div class="lcard"><b>Building the relief model…</b><div class="bar"><i id="loadbar"></i></div><span id="loadtxt">Loading terrain</span><span class="slow">Still loading? Reload the page, or open it in Chrome or Safari. Previews inside the Google Drive or Files app can’t run the 3D map.</span></div></div>
 <script src="app.js"></script>
 </body>

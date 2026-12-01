@@ -415,3 +415,16 @@ export const RIVER_LABELS = [
   ['godavari', 'Godavari', 79.8, 18.6], ['krishna', 'Krishna', 78.3, 16.2], ['tungabhadra', 'Tungabhadra', 76.5, 15.5], ['kaveri', 'Cauvery', 78.3, 11.1],
   ['mahanadi', 'Mahananadi', 84.2, 20.9], ['brahmaputra', 'Brahmaputra', 91.2, 26.25], ['damodar', 'Damodar', 86.5, 23.65], ['hindon', 'Hindon', 77.6, 29.4],
 ];
+
+// Present-day capitals, keyed by region id (regions themselves are in geo.json).
+export const REGION_CAPITALS = {
+  'andaman-and-nicobar-islands': 'Sri Vijaya Puram (Port Blair)', 'andhra-pradesh': 'Amaravati', 'arunachal-pradesh': 'Itanagar', assam: 'Dispur',
+  bihar: 'Patna', chandigarh: 'Chandigarh', chhattisgarh: 'Raipur', 'dadra-and-nagar-haveli-and-daman-and-diu': 'Daman', 'delhi-nct': 'New Delhi',
+  goa: 'Panaji', gujarat: 'Gandhinagar', haryana: 'Chandigarh', 'himachal-pradesh': 'Shimla', 'jammu-and-kashmir': 'Srinagar (summer), Jammu (winter)',
+  jharkhand: 'Ranchi', karnataka: 'Bengaluru', kerala: 'Thiruvananthapuram', ladakh: 'Leh', lakshadweep: 'Kavaratti', 'madhya-pradesh': 'Bhopal',
+  maharashtra: 'Mumbai', manipur: 'Imphal', meghalaya: 'Shillong', mizoram: 'Aizawl', nagaland: 'Kohima', odisha: 'Bhubaneswar', puducherry: 'Puducherry',
+  punjab: 'Chandigarh', rajasthan: 'Jaipur', sikkim: 'Gangtok', 'tamil-nadu': 'Chennai', telangana: 'Hyderabad', tripura: 'Agartala',
+  'uttar-pradesh': 'Lucknow', uttarakhand: 'Dehradun', 'west-bengal': 'Kolkata',
+  sindh: 'Karachi', 'punjab-pakistan': 'Lahore', balochistan: 'Quetta', 'khyber-pakhtunkhwa': 'Peshawar', 'islamabad-capital-territory': 'Islamabad',
+  nepal: 'Kathmandu', bangladesh: 'Dhaka', bhutan: 'Thimphu', 'sri-lanka': 'Sri Jayawardenepura Kotte', afghanistan: 'Kabul',
+};

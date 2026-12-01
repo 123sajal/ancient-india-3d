@@ -1,4 +1,4 @@
-"""Builds the map's terrain and vector data (docs/geo.json, docs/relief.jpg).
+"""Builds the map's terrain, borders, rivers and state regions (geo.json, relief.jpg).
 
 Inputs (put them in ./data/):
   topo.nc  - ETOPO1 10-arc-minute grid:
@@ -8,7 +8,7 @@ Inputs (put them in ./data/):
              ne_10m_admin_1_states_provinces.geojson
              ne_10m_rivers_lake_centerlines.geojson
 Requires: pip install numpy scipy pillow shapely netCDF4
-Run from the project folder:  python tools/prep.py
+Run from the repository folder:  python prep.py
 """
 import json, math, numpy as np, netCDF4 as nc
 from scipy import ndimage
@@ -117,7 +117,7 @@ depth = np.clip(-zt, 0, 5000)
 sea = ramp(depth, [(0,(178,212,226)),(200,(160,200,220)),(2000,(128,178,206)),(5000,(108,160,196))])
 col = col*land[..., None] + sea*(1-land[..., None])
 img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).filter(ImageFilter.UnsharpMask(radius=5, percent=70, threshold=1))
-img.save('docs/relief.jpg', quality=86, optimize=True, progressive=True)
+img.save('relief.jpg', quality=86, optimize=True, progressive=True)
 
 # ---------- mesh heights ----------
 MW, MH = 2*(nx-1)+1, 2*(ny-1)+1
@@ -143,13 +143,43 @@ for a3, g in geoms.items():
     g2 = g.simplify(0.02).intersection(clipb)
     for p in polys(g2):
         vec['india' if a3 == 'IND' else 'countries'].append(rnd(p.exterior.coords))
-# states
+# regions: Indian states/UTs (India's official boundary), Pakistan provinces, neighbouring countries
+import re
+def slug(t): return re.sub(r'[^a-z0-9]+', '-', t.lower()).strip('-')
 s1 = json.load(open(D+'ne_10m_admin_1_states_provinces.geojson'))
+UT = {'Andaman and Nicobar', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'}
+DISPLAY = {'Andaman and Nicobar': 'Andaman and Nicobar Islands', 'Delhi': 'Delhi (NCT)'}
+ind_geom = {}; pak_geom = {}
 for f in s1['features']:
-    if f['properties'].get('adm0_a3') != 'IND': continue
-    g = shape(f['geometry']).simplify(0.025)
-    for p in polys(g):
-        vec['states'].append(rnd(p.exterior.coords))
+    pr = f['properties']; g = shape(f['geometry']).buffer(0)
+    if pr['adm0_a3'] == 'IND': ind_geom[pr['name']] = g
+    elif pr['adm0_a3'] == 'PAK': pak_geom[pr['name']] = g
+india_pov = geoms['IND'].buffer(0)
+left = india_pov.difference(unary_union(list(ind_geom.values())))
+azad = pak_geom['Azad Kashmir'].buffer(0.05)
+for piece in polys(left):
+    if piece.area < 0.02: continue
+    tgt = 'Jammu and Kashmir' if piece.intersects(azad) and piece.centroid.y < 35.3 else ('Ladakh' if piece.centroid.y > 32 and piece.centroid.x < 81 else None)
+    if tgt: ind_geom[tgt] = ind_geom[tgt].union(piece)
+PAKN = {'Sind': 'Sindh', 'Baluchistan': 'Balochistan', 'K.P.': 'Khyber Pakhtunkhwa', 'F.A.T.A.': 'Khyber Pakhtunkhwa', 'Punjab': 'Punjab (Pakistan)', 'F.C.T.': 'Islamabad Capital Territory'}
+pak2 = {}
+for k, g in pak_geom.items():
+    if k not in PAKN: continue
+    g = g.difference(india_pov)
+    pak2[PAKN[k]] = pak2[PAKN[k]].union(g) if PAKN[k] in pak2 else g
+regions = []
+def add(name, kind, g, country):
+    g = g.simplify(0.02)
+    rings = [rnd(p.exterior.coords) for p in polys(g) if p.area > 0.0005]
+    rings += [rnd(r.coords) for p in polys(g) if p.area > 0.0005 for r in p.interiors if Polygon(r).area > 0.003]
+    if rings: regions.append({'id': slug(name), 'n': name, 'k': kind, 'c': country, 'rings': rings})
+for k, g in ind_geom.items(): add(DISPLAY.get(k, k), 'Union Territory of India' if k in UT else 'State of India', g, 'IND')
+for k, g in pak2.items(): add(k, 'Federal territory of Pakistan' if k.startswith('Islamabad') else 'Province of Pakistan', g, 'PAK')
+for a3, name in [('NPL', 'Nepal'), ('BGD', 'Bangladesh'), ('BTN', 'Bhutan'), ('LKA', 'Sri Lanka'), ('AFG', 'Afghanistan')]:
+    add(name, 'Country', geoms[a3], a3)
+vec['regions'] = regions
+del vec['states']
+print('regions', len(regions), sorted(r['id'] for r in regions))
 # rivers
 rv = json.load(open(D+'ne_10m_rivers_lake_centerlines.geojson'))
 names = set()
@@ -166,5 +196,5 @@ for f in rv['features']:
         vec['rivers'].append({'n': p.get('name') or '', 'r': p.get('scalerank'), 'c': rnd(l.coords)})
         names.add(p.get('name'))
 print(sorted(n for n in names if n))
-json.dump({'heights': heights, 'vec': vec, 'bounds': [LON0, LON1, LAT0, LAT1]}, open('docs/geo.json', 'w'), separators=(',', ':'))
-import os; print('geo.json', os.path.getsize('docs/geo.json'), 'relief', os.path.getsize('docs/relief.jpg'))
+json.dump({'heights': heights, 'vec': vec, 'bounds': [LON0, LON1, LAT0, LAT1]}, open('geo.json', 'w'), separators=(',', ':'))
+import os; print('geo.json', os.path.getsize('geo.json'), 'relief', os.path.getsize('relief.jpg'))
