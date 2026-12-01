@@ -65,7 +65,7 @@ const PASSES = [
 ];
 
 export const GEO_PLACES = [
-  ...PEAKS.map(([id, n, loc, lat, lon, h, t, p]) => ({ id, n, loc, lat, lon, p, f: { mtn: `${h.toLocaleString('en-IN')} m. ${t}` } })),
+  ...PEAKS.map(([id, n, loc, lat, lon, h, t, p]) => ({ id, n, loc, lat, lon, p, h, f: { mtn: `${h.toLocaleString('en-IN')} m. ${t}` } })),
   ...PASSES.map(([id, n, loc, lat, lon, h, t, p]) => ({ id, n, loc, lat, lon, p, f: { pas: `${h ? h.toLocaleString('en-IN') + ' m. ' : ''}${t}` } })),
 ];
 
@@ -243,9 +243,30 @@ export const RIVERS2 = {
   periyar: { now: 'Periyar', rv: null, o: 'Sivagiri hills, Western Ghats', m: 'Arabian Sea near Kochi', note: 'Longest river of Kerala; Idukki and Mullaperiyar dams.' },
   hiran: { now: 'Hiran', rv: null, o: 'Kaimur hills, Jabalpur', m: 'Joins the Narmada near Sankal (Narsinghpur)' },
   banjar: { now: 'Banjar', rv: null, o: 'Maikal hills', m: 'Joins the Narmada at Mandla' },
+  // rivers drawn on the map that had no details before
+  banas: { now: 'Banas', rv: null, anc: 'Parnasha (traditional identification)', o: 'Khamnor Hills of the Aravallis, near Kumbhalgarh (Rajsamand)', m: 'Joins the Chambal near Rameshwar (Sawai Madhopur)', note: 'Flows wholly within Rajasthan, about 512 km. Gives its name to the Ahar–Banas Chalcolithic culture (c. 3000–1500 BCE).' },
+  sankh: { now: 'Sankh', rv: null, o: 'Lupungpat, Gumla district, Jharkhand (Chota Nagpur plateau)', m: 'Meets the South Koel at Vedavyas near Rourkela to form the Brahmani', note: 'Flows through Jharkhand, Chhattisgarh and Odisha; about 240 km long.' },
+  helmand: { now: 'Helmand', rv: null, anc: 'Avestan: Haetumant · Greek: Etymandros', o: 'Sanglakh Range of the Hindu Kush, west of Kabul', m: 'Hamun lakes of the Sistan basin (Afghanistan–Iran border)', note: 'Longest river of Afghanistan. A minority of scholars place the Rigvedic Sarasvati here (via the Avestan Harahvaiti, today’s Arghandab); most favour the Ghaggar–Hakra.' },
+  yarkand: { now: 'Yarkand', rv: null, aka: 'Yarkant (Xinjiang, China)', o: 'Karakoram, near the Karakoram Pass', m: 'Joins other streams to form the Tarim, Xinjiang (China)' },
+  chindwin: { now: 'Chindwin', rv: null, o: 'Hukawng valley, Kachin State, Myanmar', m: 'Joins the Irrawaddy near Myingyan, Myanmar', note: 'Largest tributary of the Irrawaddy; flows close to India’s Manipur–Nagaland border.' },
+  irrawaddy: { now: 'Irrawaddy', rv: null, aka: 'Ayeyarwady', o: 'N’Mai and Mali rivers meet near Myitkyina, Kachin State', m: 'Andaman Sea, through a wide delta', note: 'Main river of Myanmar.' },
+  sittaung: { now: 'Sittaung', rv: null, aka: 'Sittang', o: 'Hills of east-central Myanmar', m: 'Gulf of Martaban (Andaman Sea)' },
+  salween: { now: 'Salween', rv: null, aka: 'Nu Jiang (China) · Thanlwin (Myanmar)', o: 'Tanggula mountains, Tibetan plateau', m: 'Andaman Sea at Mawlamyine, Myanmar' },
+  mekong: { now: 'Mekong', rv: null, aka: 'Lancang (China) · Za Qu (headstream)', o: 'Qinghai, on the Tibetan plateau', m: 'South China Sea through the Mekong delta, Vietnam' },
+  yangtze: { now: 'Yangtze', rv: null, aka: 'Tuotuo and Tongtian (upper reaches)', o: 'Tanggula mountains, Qinghai (Tuotuo headstream)', m: 'East China Sea at Shanghai', note: 'Longest river in Asia. Only its headwaters reach the edge of this map.' },
+  yalong: { now: 'Yalong', rv: null, o: 'Bayan Har mountains, Qinghai', m: 'Joins the Jinsha (upper Yangtze) at Panzhihua, Sichuan' },
+  huanghe: { now: 'Huang He', rv: null, aka: 'Yellow River', o: 'Bayan Har mountains, Qinghai', m: 'Bohai Sea, China', note: 'Only its source region reaches the edge of this map.' },
 };
 
 // River systems for the Geography → Rivers panel. Keys refer to RIVERS (data.js) merged with RIVERS2.
+// Natural Earth line names that belong to a river listed above
+export const RIVER_ALIASES = {
+  Yarlung: 'brahmaputra', Maquan: 'brahmaputra', Dihang: 'brahmaputra', Sapt: 'kosi', Mamas: 'manas', Shiquan: 'indus',
+  Panj: 'amudarya', Pamir: 'amudarya', Banas: 'banas', Sankh: 'sankh', Helmand: 'helmand', Yarkant: 'yarkand', Chindwin: 'chindwin',
+  Ayeyarwady: 'irrawaddy', 'Irrawaddy Delta': 'irrawaddy', Sittong: 'sittaung', Nu: 'salween', Salween: 'salween',
+  Lancang: 'mekong', Za: 'mekong', Tongtian: 'yangtze', Tuotuo: 'yangtze', Yalong: 'yalong', Huang: 'huanghe',
+};
+
 export const RIVER_SYSTEMS = [
   { id: 'indus', n: 'Indus system', main: 'indus', left: ['zanskar', 'jhelum', 'chenab', 'ravi', 'beas', 'sutlej'], right: ['shyok', 'gilgit', 'kabul', 'swat', 'kurram', 'gomal'], dist: [],
     note: 'The Jhelum, Chenab, Ravi, Beas and Sutlej join as the Panjnad. Indus Waters Treaty (1960): Ravi, Beas and Sutlej for India; Indus, Jhelum and Chenab for Pakistan.' },

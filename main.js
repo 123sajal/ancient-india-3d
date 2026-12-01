@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CATS, PLACES as HIST, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS as RIVERS0, EXTRA_RIVERS as EXTRA0, RIVER_LABELS as RL0, REGION_CAPITALS } from './data.js';
 import { ENV_PLACES } from './env.js';
-import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodata.js';
+import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS, RIVER_ALIASES } from './geodata.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 {
   const $ = (s) => document.querySelector(s);
@@ -38,7 +39,9 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
   const RIVER_LABELS = [...RL0, ...TRIB_LINES.map((t) => [trKey(t.n), t.n, ...midPt(t.c), 'minor']),
     ['tista', 'Tista', 88.55, 26.6, 'minor'], ['luhit', 'Luhit', 96.2, 27.9, 'minor'], ['tel', 'Tel', 83.3, 20.3, 'minor'], ['wainganga', 'Wainganga', 79.9, 21.3, 'minor'],
     ['indravati', 'Indravati', 81.5, 19.2, 'minor'], ['bhima', 'Bhima', 75.9, 17.7, 'minor'], ['kolidam', 'Kolidam', 79.4, 11.2, 'minor'], ['mahi', 'Mahi', 73.6, 22.9, 'minor'],
-    ['brahmani', 'Brahmani', 85.3, 21.3, 'minor'], ['penner', 'Penner', 79.2, 14.6, 'minor'], ['palar', 'Palar', 79.3, 12.6, 'minor']];
+    ['brahmani', 'Brahmani', 85.3, 21.3, 'minor'], ['penner', 'Penner', 79.2, 14.6, 'minor'], ['palar', 'Palar', 79.3, 12.6, 'minor'],
+    ['banas', 'Banas', 75.0, 25.6, 'minor'], ['sankh', 'Sankh', 84.3, 22.7, 'minor'], ['helmand', 'Helmand', 64.3, 31.5, 'minor'],
+    ['chindwin', 'Chindwin', 94.9, 23.5, 'minor'], ['irrawaddy', 'Ayeyarwady', 95.8, 21.0, 'minor']];
   const PM = new Map();
   for (const p of [...HIST, ...ENV_PLACES, ...GEO_PLACES]) {
     const e = PM.get(p.id);
@@ -90,7 +93,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
   const hasGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
   const toBitmap = (blob) => (window.createImageBitmap ? createImageBitmap(blob) : Promise.reject(new Error('no ImageBitmap')))
     .catch(() => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }));
-  const emb = window.__EMBED, VERSION = '7';
+  const emb = window.__EMBED, VERSION = '8';
   if (!hasGL2) fail('This browser cannot show the 3D map (WebGL 2 is switched off or not supported). Please open it in an up-to-date Chrome or Safari.');
   else Promise.all([
     emb ? Promise.resolve(emb.geo) : fetchBytes('geo.json?v=' + VERSION).then((b) => b.text()).then(JSON.parse),
@@ -146,7 +149,19 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       return bd < 1 ? best : null;
     }
     const placeRegion = Object.fromEntries(PLACES.map((p) => [p.id, (regionAt(p.lon, p.lat) || nearestRegion(p.lon, p.lat) || {}).id]));
-    const RV_LINES = Object.fromEntries(RIVER_LABELS.map(([k, match]) => [k, match === 'Sarasvati' ? [SARASVATI] : [...geo.vec.rivers.filter((x) => norm(x.n) === norm(match)).map((x) => x.c), ...EXTRA_RIVERS.filter((x) => x.n === match).map((x) => x.c)]]));
+    // every river line drawn on the map belongs to a river with details
+    const RV_NAMES = {};
+    for (const [k, match] of RIVER_LABELS) (RV_NAMES[k] ||= new Set()).add(norm(match));
+    for (const [n, k] of Object.entries(RIVER_ALIASES)) (RV_NAMES[k] ||= new Set()).add(norm(n));
+    const lineKey = new Map();
+    for (const k in RV_NAMES) for (const n of RV_NAMES[k]) if (!lineKey.has(n)) lineKey.set(n, k);
+    const RV_LINES = Object.fromEntries(Object.keys(RV_NAMES).filter((k) => RIVERS[k]).map((k) => [k, []]));
+    if (RV_LINES.ghaggar) RV_LINES.ghaggar.push(SARASVATI);
+    for (const x of [...geo.vec.rivers, ...EXTRA_RIVERS]) {
+      // two short unnamed Natural Earth lines: a headwater of the Indus in Tibet, and a channel of the Padma–Meghna mouth
+      const k = x.n ? lineKey.get(norm(x.n)) : (x.c[0][0] < 85 ? 'indus' : 'padma');
+      if (k && RV_LINES[k]) RV_LINES[k].push(x.c);
+    }
     function riversIn(r) {
       const b = r.bb;
       return Object.keys(RV_LINES).filter((k) => RV_LINES[k].some((line) => line.some(([x, y]) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inRings(r.rings, x, y))));
@@ -264,7 +279,9 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     const bottom = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ color: 0x4a382c }));
     bottom.rotation.x = Math.PI / 2; bottom.position.y = BASE; scene.add(bottom);
 
+    let hVer = 0, camVer = 0;
     function applyHeights() {
+      hVer++;
       const p = tgeo.attributes.position;
       for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) p.setY(r * GW + c, yOfQ(q[r * STEP * MW + c * STEP]));
       p.needsUpdate = true; tgeo.computeVertexNormals();
@@ -300,12 +317,88 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
 
     const mkIM = (g, m, n) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, n)); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); return im; };
     const stickIM = mkIM(stickGeo, stickMat, PLACES.length);
+
+    // ---------- 3D mountains: peaks and ridgelines ----------
+    const MTN_COL = {
+      snow: [[0, 0x7a6754], [0.34, 0x958473], [0.5, 0xcfccc6], [0.62, 0xffffff], [1, 0xffffff]],
+      low: [[0, 0x6f8a48], [0.3, 0x9a8a5e], [0.65, 0xb39c76], [1, 0xd2c3a4]],
+    };
+    const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
+    function colAt(stops, t) {
+      let i = 1; while (i < stops.length - 1 && stops[i][0] < t) i++;
+      const [t0, c0] = stops[i - 1], [t1, c1] = stops[i], u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+      return tmpC.setHex(c0).lerp(tmpC2.setHex(c1), u);
+    }
+    // a small massif: several jagged cones, coloured by height (rock, then snow)
+    function mountainGeo(kind, parts) {
+      const geos = parts.map(([ox, oz, h, r, seg, seed]) => {
+        const g = new THREE.ConeGeometry(r, h, seg, 3); g.translate(0, h / 2, 0);
+        const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++) {
+          let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const t = y / h;
+          if (t > 0.01 && t < 0.99) { const a = Math.atan2(z, x), n = 1 + 0.22 * Math.sin(a * 3 + seed) * Math.cos(a * 2 - seed * 0.7); x *= n; z *= n; y += 0.05 * h * Math.sin(a * 5 + seed); }
+          pos.setXYZ(i, x + ox, y, z + oz);
+          const c = colAt(MTN_COL[kind], Math.max(0, Math.min(1, y))); col.set([c.r, c.g, c.b], i * 3);
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        return g;
+      });
+      const g = mergeGeometries(geos); g.computeVertexNormals(); return g;
+    }
+    const mtnMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const PEAK_PARTS = [[0, 0, 1, 0.62, 7, 1], [0.46, 0.12, 0.62, 0.42, 6, 2.3], [-0.4, -0.16, 0.72, 0.44, 6, 4.1]];
+    const RIDGE_PARTS = [[0, 0, 1, 0.6, 6, 1.7], [0.36, 0.06, 0.62, 0.4, 5, 3.3]];
+    const SNOW_M = 4500;
+    const mtnKind = (h) => (h >= SNOW_M ? 'snow' : 'low');
+    const mtnN = { snow: 0, low: 0 };
+    for (const pl of PLACES) if (pl.f.mtn) mtnN[mtnKind(pl.h || 0)]++;
+    const mtnIM = { snow: mkIM(mountainGeo('snow', PEAK_PARTS), mtnMat, mtnN.snow), low: mkIM(mountainGeo('low', PEAK_PARTS), mtnMat, mtnN.low) };
+    const mtnIdx = { snow: 0, low: 0 };
+    const hash01 = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; };
+    const YAX = new THREE.Vector3(0, 1, 0);
+
+    // ridgelines: little peaks spaced along each mountain range
+    const RIDGE = [];
+    for (const [id, , , c] of RANGES) {
+      let carry = 0.2;
+      for (let i = 0; i + 1 < c.length; i++) {
+        const [x0, y0] = c[i], [x1, y1] = c[i + 1], len = Math.hypot((x1 - x0) * KX, y1 - y0);
+        for (let d = carry; d < len; d += 0.42) {
+          const u = d / len, lon = x0 + (x1 - x0) * u, lat = y0 + (y1 - y0) * u, key = id + ':' + RIDGE.length;
+          const jit = (hash01(key + 'j') - 0.5) * 0.14;
+          RIDGE.push({ lon: lon + jit, lat: lat - jit * 0.6, v: 0.8 + 0.45 * hash01(key + 'v'), q: new THREE.Quaternion().setFromAxisAngle(YAX, hash01(key) * Math.PI * 2) });
+        }
+        carry = (carry - len) % 0.42; if (carry < 0) carry += 0.42;
+      }
+    }
+    const ridgeIM = { snow: mkIM(mountainGeo('snow', RIDGE_PARTS), mtnMat, RIDGE.length), low: mkIM(mountainGeo('low', RIDGE_PARTS), mtnMat, RIDGE.length) };
+    let ridgeKey = '';
+    function updateRidges(camD) {
+      const on = state.enabled.mtn, f = Math.min(1.6, Math.max(0.65, Math.pow(camD / 35, 0.55)));
+      const key = on ? hVer + ':' + f.toFixed(2) : 'off';
+      if (key === ridgeKey) return;
+      ridgeKey = key;
+      if (!on) { ridgeIM.snow.count = 0; ridgeIM.low.count = 0; return; }
+      const n = { snow: 0, low: 0 };
+      for (const r of RIDGE) {
+        const y = groundY(r.lon, r.lat), metres = y / (M2U * opt.exag), kind = metres >= 3800 ? 'snow' : 'low';
+        const h = 0.2 * r.v * f, w = 0.46 * r.v * f;   // broad and low, so a row reads as a mountain chain
+        ridgeIM[kind].setMatrixAt(n[kind]++, M4.compose(P3.set(toX(r.lon), Math.max(SEA, y) - 0.01, toZ(r.lat)), r.q, S3.set(w, h, w)));
+      }
+      for (const k in n) { ridgeIM[k].count = n[k]; ridgeIM[k].instanceMatrix.needsUpdate = true; }
+    }
     const headIM = {}, headN = {};
     for (const c of ORDER) { headN[c] = 0; headIM[c] = mkIM(SH[CATS[c].shape], MAT[c], PLACES.filter((p) => p.f[c]).length); }
     const pins = PLACES.map((pl, i) => {
       const hi = {};
       for (const c of ORDER) if (pl.f[c]) hi[c] = headN[c]++;
       const pin = { pl, i, hi, pos: new THREE.Vector3(), visible: true, L: 0.6, active: [], sx: 0, sy: 0, vis: false, s: 1 };
+      if (pl.f.mtn) {
+        const h = pl.h || 0, kind = mtnKind(h);
+        // taller peaks get taller mountains (about 0.36 to 0.7 units before zoom scaling)
+        pin.mt = { kind, idx: mtnIdx[kind]++, mh: 0.36 + 0.34 * Math.max(0, Math.min(1, (h - 1000) / 7800)), q: new THREE.Quaternion().setFromAxisAngle(YAX, hash01(pl.id) * Math.PI * 2) };
+      }
       pin.label = makeLabel(pin);
       return pin;
     });
@@ -315,22 +408,39 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       pin.active = ORDER.filter((c) => pin.pl.f[c] && state.enabled[c]);
       pin.visible = pin.active.length > 0;
       pin.L = 0.62 + 0.22 * Math.max(0, pin.active.length - 1);
+      if (pin.mt && pin.active.includes('mtn')) pin.L = pin.mt.mh - 0.1 + 0.22 * (pin.active.length - 1);
       pin.pos.set(toX(pin.pl.lon), groundY(pin.pl.lon, pin.pl.lat), toZ(pin.pl.lat));
       const dots = pin.label.querySelector('.dots');
       dots.innerHTML = pin.active.map((c) => `<i style="background:${CATS[c].color}"></i>`).join('');
       pin.w = 0; invalidate();
     }
     const M4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+    // mountains keep a minimum size, so close up they still look like mountains and not dots
+    const mtnScale = (p, k) => Math.max(k, 0.5 * (k > p.s ? 1.35 : 1));
     function writePin(p) {
       const k = p.visible ? p.s * (p === state.hover || p.pl.id === state.sel ? 1.35 : 1) : 0;
+      const mt = p.mt && p.active.includes('mtn') ? p.mt : null;
+      if (p.mt && !(k && mt)) mtnIM[p.mt.kind].setMatrixAt(p.mt.idx, ZERO);
       if (!k) { stickIM.setMatrixAt(p.i, ZERO); for (const c in p.hi) headIM[c].setMatrixAt(p.hi[c], ZERO); return; }
+      if (mt) {
+        // a peak is drawn as a 3D mountain instead of a pin; any other layers stack above its summit
+        const km = mtnScale(p, k);
+        mtnIM[mt.kind].setMatrixAt(mt.idx, M4.compose(p.pos, mt.q, S3.set(km * 0.62, km * mt.mh, km * 0.62)));
+        stickIM.setMatrixAt(p.i, ZERO);
+        const others = p.active.filter((c) => c !== 'mtn');
+        for (const c in p.hi) {
+          const j = others.indexOf(c);
+          headIM[c].setMatrixAt(p.hi[c], j < 0 ? ZERO : M4.compose(P3.set(p.pos.x, p.pos.y + mt.mh * km + (0.12 + j * 0.22) * k, p.pos.z), Q0, S3.set(k, k, k)));
+        }
+        return;
+      }
       stickIM.setMatrixAt(p.i, M4.compose(p.pos, Q0, S3.set(k, k * p.L, k)));
       for (const c in p.hi) {
         const j = p.active.indexOf(c);
         headIM[c].setMatrixAt(p.hi[c], j < 0 ? ZERO : M4.compose(P3.set(p.pos.x, p.pos.y + (p.L + 0.07 - j * 0.22) * k, p.pos.z), Q0, S3.set(k, k, k)));
       }
     }
-    function flushPins() { stickIM.instanceMatrix.needsUpdate = true; for (const c in headIM) headIM[c].instanceMatrix.needsUpdate = true; }
+    function flushPins() { stickIM.instanceMatrix.needsUpdate = true; for (const c in headIM) headIM[c].instanceMatrix.needsUpdate = true; for (const c in mtnIM) mtnIM[c].instanceMatrix.needsUpdate = true; }
 
     // selection ring
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
@@ -456,16 +566,19 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     let down = null;
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; fly = null; controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); });
     canvas.addEventListener('pointermove', (e) => {
-      if (e.buttons) { if (canvas.style.cursor !== 'grabbing') canvas.style.cursor = 'grabbing'; return; }
+      if (e.buttons) { if (canvas.style.cursor !== 'grabbing') canvas.style.cursor = 'grabbing'; showTip(null); return; }
       const R = e.pointerType === 'touch' ? 24 : 11, x = e.clientX, y = e.clientY, h = state.hover;
       let p = pick(x, y, R);
       // stickiness: keep the current pin unless the cursor clearly moved to another one
       if (h && h.vis && p !== h && pinDist(h, x, y) < R + 5 && (!p || pinDist(p, x, y) > pinDist(h, x, y) - 4)) p = h;
-      const cur = p ? 'pointer' : 'grab';
+      const ln = !p && e.pointerType !== 'touch' ? lineAt(x, y, 6) : null;
+      showTip(ln, x, y);
+      const cur = p || ln ? 'pointer' : 'grab';
       if (canvas.style.cursor !== cur) canvas.style.cursor = cur;
       if (p !== state.hover) { state.hover = p; invalidate(); }
     });
     canvas.addEventListener('pointerleave', (e) => {
+      showTip(null);
       // moving onto a pin's own label is not leaving that pin
       if (e.relatedTarget && state.hover && e.relatedTarget.closest && e.relatedTarget.closest('.lbl') === state.hover.label) return;
       if (state.hover) { state.hover = null; invalidate(); }
@@ -477,6 +590,8 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       const act = () => {
         const p = pick(x, y, touch ? 24 : 11);
         if (p) { select(p.pl.id, true); return; }
+        const ln = lineAt(x, y, touch ? 14 : 7);
+        if (ln) { showTip(null); select(ln, true); return; }
         const g = groundAt(x, y);
         const r = g && regionAt(g.lon, g.lat);
         if (r) selectRegion(r.id, false);
@@ -512,6 +627,61 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       return best;
     }
 
+    // ---------- clicking river and mountain-range lines ----------
+    const LINES = [];
+    for (const k in RV_LINES) for (const c of RV_LINES[k]) LINES.push({ id: 'river-' + k, kind: 'riv', c });
+    for (const [id, , , c] of RANGES) LINES.push({ id: 'range-' + id, kind: 'rng', c });
+    const lv3 = new THREE.Vector3();
+    let lnH = -1, lnC = -1;
+    function lineAt(x, y, tol) {
+      if (!opt.rivers && !state.enabled.mtn) return null;
+      if (lnH !== hVer) {
+        for (const L of LINES) {
+          L.w = new Float32Array(L.c.length * 3);
+          L.c.forEach(([lon, lat], i) => { L.w[i * 3] = toX(lon); L.w[i * 3 + 1] = Math.max(SEA, groundY(lon, lat)) + 0.01; L.w[i * 3 + 2] = toZ(lat); });
+        }
+        lnH = hVer; lnC = -1;
+      }
+      if (lnC !== camVer) {
+        for (const L of LINES) {
+          const n = L.c.length; if (!L.s) L.s = new Float32Array(n * 2);
+          for (let i = 0; i < n; i++) {
+            lv3.set(L.w[i * 3], L.w[i * 3 + 1], L.w[i * 3 + 2]).project(camera);
+            const ok = lv3.z < 1 && lv3.z > -1;
+            L.s[i * 2] = ok ? (lv3.x * 0.5 + 0.5) * VW : NaN; L.s[i * 2 + 1] = (-lv3.y * 0.5 + 0.5) * VH;
+          }
+        }
+        lnC = camVer;
+      }
+      let best = null, bd = Infinity;
+      for (const L of LINES) {
+        if (L.kind === 'riv' ? !opt.rivers : !state.enabled.mtn) continue;
+        const t = L.kind === 'rng' ? tol + 5 : tol, s = L.s;   // ridges are drawn wider than rivers
+        for (let i = 0; i + 3 < s.length; i += 2) {
+          const ax = s[i], ay = s[i + 1], bx = s[i + 2], by = s[i + 3];
+          if (ax !== ax || bx !== bx) continue;
+          const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+          const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+          const d = Math.hypot(ax + u * dx - x, ay + u * dy - y);
+          // rivers win over ridges at the same distance
+          const score = d / t + (L.kind === 'rng' ? 0.05 : 0);
+          if (d < t && score < bd) { bd = score; best = L.id; }
+        }
+      }
+      return best;
+    }
+    const lineName = (id) => {
+      if (id.startsWith('river-')) { const k = id.slice(6), r = RIVERS[k], sub = rvLine(k); return `<b>${esc(r.now)}</b>${sub ? ` · ${esc(sub)}` : ''}`; }
+      const g = RANGES.find((r) => 'range-' + r[0] === id); return `<b>${esc(g[1])}</b> · mountain range`;
+    };
+    const tip = document.createElement('div'); tip.id = 'tip'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip);
+    let tipId = null;
+    function showTip(id, x, y) {
+      if (id !== tipId) { tipId = id; tip.style.display = id ? '' : 'none'; if (id) tip.innerHTML = `<div>${lineName(id)}</div><span>Click for details</span>`; }
+      if (id) tip.style.transform = `translate3d(${Math.round(Math.min(x + 14, VW - tip.offsetWidth - 8))}px,${Math.round(y + 16)}px,0)`;
+    }
+    showTip(null);
+
     // ---------- per-frame label placement ----------
     const v3 = new THREE.Vector3();
     function project(x, y, z) {
@@ -527,7 +697,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
         if (!p.visible) { p.vis = false; hideLbl(p); writePin(p); continue; }
         const s = Math.min(1.3, Math.max(0.05, Math.pow(camera.position.distanceTo(p.pos) / 40, 0.92)));
         p.s = s; writePin(p);
-        const top = project(p.pos.x, p.pos.y + (p.L + 0.16) * s, p.pos.z);
+        const top = project(p.pos.x, p.pos.y + (p.mt && p.active.includes('mtn') ? p.mt.mh * mtnScale(p, s) + 0.06 * s + 0.22 * s * (p.active.length - 1) : (p.L + 0.16) * s), p.pos.z);
         const base = project(p.pos.x, p.pos.y, p.pos.z);
         p.sx = top.x; p.sy = top.y; p.bx = base.x; p.by = base.y; p.vis = top.ok && top.x > -40 && top.x < VW + 40 && top.y > -40 && top.y < VH + 40;
         if (!p.vis) { hideLbl(p); continue; }
@@ -638,11 +808,13 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
       if (!dirty && !moving) return;
       dirty = false;
       placeLabels();
+      updateRidges(camera.position.distanceTo(controls.target));
       if (sp && sp.visible) {
         ring.visible = true; ring.position.set(sp.pos.x, sp.pos.y + 0.012, sp.pos.z);
         const pulse = pulsing ? 1 + 0.25 * Math.sin((now - selT) / 260) : 1;
-        ring.scale.setScalar(sp.s * 1.6 * pulse); ring.material.color.set(CATS[sp.active[0]].color);
+        ring.scale.setScalar(sp.s * 1.6 * pulse * (sp.mt ? 1.6 : 1)); ring.material.color.set(CATS[sp.active[0]].color);
       } else ring.visible = false;
+      camVer++;
       renderer.render(scene, camera);
     }
 
@@ -814,7 +986,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
         body.innerHTML = `<button type="button" class="back" id="back">← Back to the list</button>
           <h2>${esc(r.now)}</h2>
           <p class="loc">${esc(role)}${sys && sys.main && sys.main !== key ? ` · ${esc(sys.n)}` : sys && sys.main === key ? ` · ${esc(sys.n)}` : ''}</p>
-          <section class="rivers"><h4>${RV_ICON}Names</h4>${riverRow(key)}${r.anc ? `<p class="rvanc">Other names: ${esc(r.anc)}</p>` : ''}</section>
+          <section class="rivers"><h4>${RV_ICON}Names</h4>${riverRow(key)}${r.anc ? `<p class="rvanc">Other names: ${esc(r.anc)}</p>` : ''}${r.aka ? `<p class="rvanc">Also called: ${esc(r.aka)}</p>` : ''}</section>
           ${r.o || r.m ? `<dl class="rfacts">${r.o ? `<dt>Rises</dt><dd>${esc(r.o)}</dd>` : ''}${r.m ? `<dt>Ends</dt><dd>${esc(r.m)}</dd>` : ''}</dl>` : ''}
           ${sys && sys.main === key ? `<section class="facet" style="--c:${CATS.riv.color}"><h4>${icon('riv')}${esc(sys.n)}</h4>${row('Headstreams:', sys.head || [])}${row('Left-bank tributaries:', sys.left)}${row('Right-bank tributaries:', sys.right)}${row('Distributaries:', sys.dist)}${sys.note ? `<p>${esc(sys.note)}</p>` : ''}</section>` : sys && sys.main ? `<p class="inreg">Part of the <button type="button" class="lnk" data-id="river-${sys.main}">${esc(sys.n)}</button></p>` : ''}
           ${sites.length ? `<h5>Sites on this river</h5><ul class="near">${sites.map((o) => `<li><button type="button" data-id="${o.id}">${ORDER.filter((c) => o.f[c]).map(icon).join('')}<span class="nm">${esc(o.n)}</span><span class="ar">${esc(o.loc.split(',')[0])}</span></button></li>`).join('')}</ul>` : ''}
@@ -948,6 +1120,6 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     else if (h0.startsWith('region-') && regById[h0.slice(7)]) selectRegion(h0.slice(7), true);
     $('#loader').classList.add('done');
     requestAnimationFrame(frame);
-    window.__map = { camera, controls, select, selectRegion, regionAt, groundAt, placeRegion, pins, opt, renderer };
+    window.__map = { camera, controls, select, selectRegion, regionAt, groundAt, placeRegion, pins, opt, renderer, lineAt, LINES, state, RV_LINES };
   }
 }
