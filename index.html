@@ -29,6 +29,8 @@ button{font:inherit;color:inherit}
 .rlbl{position:absolute;left:0;top:0;font:21px/1 "Rozha One",Georgia,serif;color:var(--rl);text-shadow:0 0 3px var(--bg2),0 0 9px var(--bg2);white-space:nowrap}
 .rvl{position:absolute;left:0;top:0;display:grid;justify-items:center;line-height:1.1;white-space:nowrap;color:var(--rv);text-shadow:0 0 2px var(--bg2),0 0 6px var(--bg2),0 0 10px var(--bg2)}
 .rvl b{font:italic 600 13.5px Mukta,sans-serif}.rvl span{font:500 11.5px Mukta,sans-serif;opacity:.95}
+.stl{position:absolute;left:0;top:0;border:0;background:none;padding:1px 4px;font:600 12px/1.2 Mukta,sans-serif;color:var(--muted);white-space:nowrap;pointer-events:auto;cursor:pointer;text-shadow:0 0 2px var(--bg2),0 0 6px var(--bg2),0 0 10px var(--bg2)}
+.stl:hover{color:var(--accent);text-decoration:underline;text-underline-offset:2px}.stl.on{color:#d9480f;font-size:13.5px}
 .card{position:fixed;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 32px rgba(40,25,10,.16);}
 #top{right:16px;top:16px;width:368px;padding:14px 16px 12px}
 .tt{display:flex;align-items:center;gap:10px}
@@ -154,7 +156,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
     <label><input type="checkbox" id="o-rivers"> Rivers</label>
     <label><input type="checkbox" id="o-rnames"> River names</label>
     <label><input type="checkbox" id="o-borders"> Borders</label>
-    <label><input type="checkbox" id="o-states"> State lines</label>
+    <label><input type="checkbox" id="o-states"> States</label>
     <label><input type="checkbox" id="o-regions"> Janapadas</label>
   </div>
   <div class="btns"><button id="reset" type="button">Reset view</button><button id="spin" type="button" aria-pressed="false">Spin</button></div>
@@ -167,6 +169,6 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 </aside>
 <p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · click a pin or a state for details</p>
 <div id="loader"><div class="lcard"><b>Building the relief model…</b><div class="bar"><i id="loadbar"></i></div><span id="loadtxt">Loading terrain</span><span class="slow">Still loading? Reload the page, or open it in Chrome or Safari. Previews inside the Google Drive or Files app can’t run the 3D map.</span></div></div>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

@@ -172,7 +172,10 @@ def add(name, kind, g, country):
     g = g.simplify(0.02)
     rings = [rnd(p.exterior.coords) for p in polys(g) if p.area > 0.0005]
     rings += [rnd(r.coords) for p in polys(g) if p.area > 0.0005 for r in p.interiors if Polygon(r).area > 0.003]
-    if rings: regions.append({'id': slug(name), 'n': name, 'k': kind, 'c': country, 'rings': rings})
+    if rings:
+        big = max(polys(g), key=lambda q: q.area)
+        lp = big.representative_point() if not big.contains(big.centroid) else big.centroid
+        regions.append({'id': slug(name), 'n': name, 'k': kind, 'c': country, 'lp': [round(lp.x, 3), round(lp.y, 3)], 'rings': rings})
 for k, g in ind_geom.items(): add(DISPLAY.get(k, k), 'Union Territory of India' if k in UT else 'State of India', g, 'IND')
 for k, g in pak2.items(): add(k, 'Federal territory of Pakistan' if k.startswith('Islamabad') else 'Province of Pakistan', g, 'PAK')
 for a3, name in [('NPL', 'Nepal'), ('BGD', 'Bangladesh'), ('BTN', 'Bhutan'), ('LKA', 'Sri Lanka'), ('AFG', 'Afghanistan')]:

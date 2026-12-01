@@ -40,11 +40,11 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
   const hasGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
   const toBitmap = (blob) => (window.createImageBitmap ? createImageBitmap(blob) : Promise.reject(new Error('no ImageBitmap')))
     .catch(() => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }));
-  const emb = window.__EMBED;
+  const emb = window.__EMBED, VERSION = '4';
   if (!hasGL2) fail('This browser cannot show the 3D map (WebGL 2 is switched off or not supported). Please open it in an up-to-date Chrome or Safari.');
   else Promise.all([
-    emb ? Promise.resolve(emb.geo) : fetchBytes('geo.json').then((b) => b.text()).then(JSON.parse),
-    emb ? toBitmap(new Blob([Uint8Array.from(atob(emb.relief), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })) : fetchBytes('relief.jpg').then(toBitmap),
+    emb ? Promise.resolve(emb.geo) : fetchBytes('geo.json?v=' + VERSION).then((b) => b.text()).then(JSON.parse),
+    emb ? toBitmap(new Blob([Uint8Array.from(atob(emb.relief), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })) : fetchBytes('relief.jpg?v=' + VERSION).then(toBitmap),
     document.fonts ? Promise.race([document.fonts.load('30px "Rozha One"'), new Promise((r) => setTimeout(r, 2500))]).catch(() => null) : null,
   ]).then(([geo, relief]) => init(geo, relief)).catch((e) => {
     fail('Could not start the map. Please reload the page.'); console.error(e);
@@ -290,6 +290,12 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       labelsEl.appendChild(el);
       return { k, lon: best[0], lat: best[1], el, w: 0, vis: false };
     });
+    const stateLabels = REG.map((r) => {
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'stl'; el.textContent = r.id === 'dadra-and-nagar-haveli-and-daman-and-diu' ? 'Daman, Diu & DNH' : r.n.replace(/ and /g, ' & ').replace(' Capital Territory', '');
+      el.addEventListener('click', (e) => { e.stopPropagation(); selectRegion(r.id, true); });
+      labelsEl.appendChild(el);
+      return { r, el, w: 0, vis: false };
+    });
 
     // ---------- camera / controls ----------
     const controls = new OrbitControls(camera, canvas);
@@ -364,13 +370,13 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); });
     canvas.addEventListener('pointermove', (e) => {
       if (e.buttons) return;
-      const p = pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 28 : 16);
+      const p = pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 24 : 14);
       if (p !== state.hover) { state.hover = p; canvas.style.cursor = p ? 'pointer' : 'grab'; invalidate(); }
     });
     canvas.addEventListener('pointerleave', () => { if (state.hover) { state.hover = null; invalidate(); } });
     canvas.addEventListener('pointerup', (e) => {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
-      const p = pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 30 : 18);
+      const p = pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 24 : 14);
       if (p) { select(p.pl.id, true); return; }
       const g = groundAt(e.clientX, e.clientY);
       const r = g && regionAt(g.lon, g.lat);
@@ -437,6 +443,14 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
         r.sx = pt.x; r.sy = pt.y; r.ok = pt.ok && pt.x > -60 && pt.x < VW + 60 && pt.y > -30 && pt.y < VH + 30;
         cand.push({ r, pri: MAJOR_RV.has(r.k) ? 1.8 : 2.6 });
       }
+      for (const s of stateLabels) {
+        if (!(opt.labels && opt.states)) { if (s.vis) { s.el.style.display = 'none'; s.vis = false; } continue; }
+        const [lon, lat] = s.r.lp;
+        const pt = project(toX(lon), groundY(lon, lat) + 0.02, toZ(lat));
+        s.sx = pt.x; s.sy = pt.y; s.ok = pt.ok && pt.x > -60 && pt.x < VW + 60 && pt.y > -20 && pt.y < VH + 20;
+        cand.push({ r: s, pri: s.r.id === state.region ? 0.5 : s.r.area > 8 ? 1.9 : 2.8 });
+        s.el.classList.toggle('on', s.r.id === state.region);
+      }
       flushPins();
       for (const p of pins) if (p.vis) placed.push({ x: p.sx - 5, y: p.sy - 5, w: 10, h: 10 });
       cand.sort((a, b) => a.pri - b.pri);
@@ -446,8 +460,12 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
           if (!r.ok) { r.el.style.display = 'none'; r.vis = false; continue; }
           if (!r.vis) { r.el.style.display = ''; r.vis = true; }
           if (!r.w) { r.w = r.el.offsetWidth; r.h = r.el.offsetHeight; }
-          const rect = { x: r.sx - r.w / 2, y: r.sy - r.h / 2, w: r.w, h: r.h };
-          if (hit(rect)) { r.el.style.display = 'none'; r.vis = false; continue; }
+          let rect = null;
+          for (const dy of r.r ? [0, -20, 20, -38, 38] : [0]) {
+            const t = { x: r.sx - r.w / 2, y: r.sy - r.h / 2 + dy, w: r.w, h: r.h };
+            if (!hit(t)) { rect = t; break; }
+          }
+          if (!rect) { r.el.style.display = 'none'; r.vis = false; continue; }
           placed.push(rect); mv(r, r.el, rect.x, rect.y);
           continue;
         }
