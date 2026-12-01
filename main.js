@@ -90,7 +90,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
   const hasGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
   const toBitmap = (blob) => (window.createImageBitmap ? createImageBitmap(blob) : Promise.reject(new Error('no ImageBitmap')))
     .catch(() => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }));
-  const emb = window.__EMBED, VERSION = '5';
+  const emb = window.__EMBED, VERSION = '6';
   if (!hasGL2) fail('This browser cannot show the 3D map (WebGL 2 is switched off or not supported). Please open it in an up-to-date Chrome or Safari.');
   else Promise.all([
     emb ? Promise.resolve(emb.geo) : fetchBytes('geo.json?v=' + VERSION).then((b) => b.text()).then(JSON.parse),
@@ -161,7 +161,7 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     let dirty = true, selT = 0, lastPulse = false;
     const invalidate = () => { dirty = true; };
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400);
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.25, 300);
     scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c6aa, 0.98));
     const sun = new THREE.DirectionalLight(0xfff4e6, 0.5); sun.position.set(-20, 26, -16); scene.add(sun);
 
@@ -297,11 +297,9 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     const MAT = Object.fromEntries(ORDER.map((c) => [c, new THREE.MeshLambertMaterial({ color: CATS[c].color, emissive: CATS[c].color, emissiveIntensity: 0.3 })]));
     const stickGeo = new THREE.CylinderGeometry(0.014, 0.014, 1, 6); stickGeo.translate(0, 0.5, 0);
     const stickMat = new THREE.MeshLambertMaterial({ color: 0x3a2e27 });
-    const footGeo = new THREE.CircleGeometry(0.05, 16); footGeo.rotateX(-Math.PI / 2);
-    const footMat = new THREE.MeshBasicMaterial({ color: 0x2a201a, transparent: true, opacity: 0.55 });
 
     const mkIM = (g, m, n) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, n)); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); return im; };
-    const stickIM = mkIM(stickGeo, stickMat, PLACES.length), footIM = mkIM(footGeo, footMat, PLACES.length);
+    const stickIM = mkIM(stickGeo, stickMat, PLACES.length);
     const headIM = {}, headN = {};
     for (const c of ORDER) { headN[c] = 0; headIM[c] = mkIM(SH[CATS[c].shape], MAT[c], PLACES.filter((p) => p.f[c]).length); }
     const pins = PLACES.map((pl, i) => {
@@ -325,18 +323,18 @@ import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodat
     const M4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
     function writePin(p) {
       const k = p.visible ? p.s * (p === state.hover || p.pl.id === state.sel ? 1.35 : 1) : 0;
-      if (!k) { stickIM.setMatrixAt(p.i, ZERO); footIM.setMatrixAt(p.i, ZERO); for (const c in p.hi) headIM[c].setMatrixAt(p.hi[c], ZERO); return; }
+      if (!k) { stickIM.setMatrixAt(p.i, ZERO); for (const c in p.hi) headIM[c].setMatrixAt(p.hi[c], ZERO); return; }
       stickIM.setMatrixAt(p.i, M4.compose(p.pos, Q0, S3.set(k, k * p.L, k)));
-      footIM.setMatrixAt(p.i, M4.compose(P3.set(p.pos.x, p.pos.y + 0.005, p.pos.z), Q0, S3.set(k, k, k)));
       for (const c in p.hi) {
         const j = p.active.indexOf(c);
         headIM[c].setMatrixAt(p.hi[c], j < 0 ? ZERO : M4.compose(P3.set(p.pos.x, p.pos.y + (p.L + 0.07 - j * 0.22) * k, p.pos.z), Q0, S3.set(k, k, k)));
       }
     }
-    function flushPins() { stickIM.instanceMatrix.needsUpdate = true; footIM.instanceMatrix.needsUpdate = true; for (const c in headIM) headIM[c].instanceMatrix.needsUpdate = true; }
+    function flushPins() { stickIM.instanceMatrix.needsUpdate = true; for (const c in headIM) headIM[c].instanceMatrix.needsUpdate = true; }
 
     // selection ring
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+    ring.renderOrder = 10;
     ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
 
     // ---------- labels ----------
