@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ancient India in 3D</title>
+<title>India in 3D</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&family=Rozha+One&display=swap" rel="stylesheet">
@@ -27,16 +27,31 @@ button{font:inherit;color:inherit}
 .lbl .dots{display:flex;gap:2px}.lbl .dots i{width:8px;height:8px;border-radius:50%;display:block;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .lbl.on{border-color:var(--ink);z-index:2}
 .rlbl{position:absolute;left:0;top:0;font:21px/1 "Rozha One",Georgia,serif;color:var(--rl);text-shadow:0 0 3px var(--bg2),0 0 9px var(--bg2);white-space:nowrap}
-.rvl{position:absolute;left:0;top:0;display:grid;justify-items:center;line-height:1.1;white-space:nowrap;color:var(--rv);text-shadow:0 0 2px var(--bg2),0 0 6px var(--bg2),0 0 10px var(--bg2)}
+.rvl{position:absolute;left:0;top:0;display:grid;border:0;background:none;padding:0;pointer-events:auto;cursor:pointer;justify-items:center;line-height:1.1;white-space:nowrap;color:var(--rv);text-shadow:0 0 2px var(--bg2),0 0 6px var(--bg2),0 0 10px var(--bg2)}
 .rvl b{font:italic 600 13.5px Mukta,sans-serif}.rvl span{font:500 11.5px Mukta,sans-serif;opacity:.95}
 .stl{position:absolute;left:0;top:0;border:0;background:none;padding:1px 4px;font:600 12px/1.2 Mukta,sans-serif;color:var(--muted);white-space:nowrap;pointer-events:auto;cursor:pointer;text-shadow:0 0 2px var(--bg2),0 0 6px var(--bg2),0 0 10px var(--bg2)}
 .stl:hover{color:var(--accent);text-decoration:underline;text-underline-offset:2px}.stl.on{color:#d9480f;font-size:13.5px}
+.rgl{position:absolute;left:0;top:0;border:0;background:none;padding:0 2px;font:italic 400 15px/1 "Rozha One",Georgia,serif;color:#7a4a20;white-space:nowrap;pointer-events:auto;cursor:pointer;text-shadow:0 0 2px var(--bg2),0 0 6px var(--bg2),0 0 10px var(--bg2)}
+.rgl:hover{color:var(--accent)}
 .card{position:fixed;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 32px rgba(40,25,10,.16);}
-#top{right:16px;top:16px;width:368px;padding:14px 16px 12px}
-.tt{display:flex;align-items:center;gap:10px}
-h1{font:400 32px/1.05 "Rozha One",Georgia,serif;margin:0;text-wrap:balance}
-.lead{margin:6px 0 10px;color:var(--muted);font-size:14.5px;line-height:1.45}
-.chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#top{left:16px;top:16px;max-width:calc(100vw - 424px);padding:8px 10px;z-index:5}
+.mbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.brand{border:0;background:none;padding:0 10px 0 4px;font:400 26px/1 "Rozha One",Georgia,serif;color:var(--ink);cursor:pointer;white-space:nowrap}
+.menus{display:flex;gap:4px;flex-wrap:wrap}
+.mi{position:relative}
+.mb{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:none;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
+.mb:hover,.mi.open .mb{background:var(--hov);border-color:var(--line)}
+.mi.cur .mb{background:var(--ink);color:var(--bg2)}
+.car{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.7}
+.dd{position:absolute;left:0;top:calc(100% + 6px);min-width:270px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(40,25,10,.22);z-index:20}
+.dd[hidden]{display:none}
+.ddi{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 10px;border:0;border-radius:8px;background:none;text-align:left;font-size:15px;font-weight:600;cursor:pointer}
+.ddi:hover,.ddi:focus-visible{background:var(--hov)}
+.ddi b{margin-left:auto;font-weight:500;color:var(--muted);font-size:13px}
+.ddi.all{color:var(--accent);border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;margin-bottom:4px}
+.showing{font-size:13.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+body.show-all .showing{font-weight:500}
+.chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .chips{display:contents}
 .chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:3px 10px 3px 8px;border-radius:999px;border:1.5px solid var(--c);background:var(--chip);font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}
 .chip b{font-weight:500;color:var(--muted);font-size:12.5px}
@@ -44,7 +59,7 @@ h1{font:400 32px/1.05 "Rozha One",Georgia,serif;margin:0;text-wrap:balance}
 .chip[aria-pressed=false] .ic{opacity:.35}
 .ic{width:14px;height:14px;flex:none}
 .link{flex:none;border:0;background:none;color:var(--accent);font-weight:600;font-size:13.5px;min-height:36px;padding:0 6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-#optbtn{display:none;margin-left:auto;border:1px solid var(--line);background:var(--chip);border-radius:999px;min-height:36px;padding:0 12px;font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}
+#optbtn{display:none;margin-left:auto;border:1px solid var(--line);background:var(--chip);border-radius:10px;width:42px;height:40px;padding:0;cursor:pointer;color:var(--ink)}#optbtn svg{width:20px;height:20px;display:block;margin:auto}
 #opts{left:16px;bottom:16px;width:300px;padding:12px 14px}
 .rng{display:grid;grid-template-columns:auto 1fr 3.2em;align-items:center;gap:10px;font-weight:600;font-size:14px}
 .rng output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -60,7 +75,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 .key i{display:inline-block;width:20px;height:0;border-top:3px solid}
 .k1{border-color:#8c3412!important}.k2{border-color:#3d84bd!important}.k3{border-top-style:dashed!important;border-color:#3d84bd!important}
 .k4{height:10px!important;border:1.5px dashed #2f4abe!important;background:rgba(59,91,219,.15);border-radius:6px}
-#panel{right:16px;top:var(--ptop,250px);bottom:16px;width:368px;display:flex;flex-direction:column;overflow:hidden}
+#panel{right:16px;top:16px;bottom:16px;width:368px;display:flex;flex-direction:column;overflow:hidden}
 .sheetbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:none;padding:12px 16px 4px;text-align:left;pointer-events:none;font:400 22px/1.1 "Rozha One",Georgia,serif}
 .chev{display:none;width:12px;height:12px;border-right:2.5px solid var(--muted);border-bottom:2.5px solid var(--muted);transform:rotate(-135deg) translate(-2px,-2px)}
 .search{display:block;padding:6px 16px 8px}.search[hidden]{display:none}
@@ -103,6 +118,15 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 .kf li:first-child button{border-top:0}.kf button span{color:var(--muted);font-size:13.5px}
 .rvv em.anc{color:var(--ink)}
 .inreg{margin:-6px 0 12px;font-size:14px;color:var(--muted)}
+.sec{font:400 22px/1.1 "Rozha One",Georgia,serif;margin:18px 0 0;padding-top:12px;border-top:2px solid var(--line)}
+#pbody .sec:first-of-type{border-top:0;padding-top:0;margin-top:8px}
+.rsys{padding:8px 0;border-top:1px solid var(--line)}
+.rsh{border:0;background:none;padding:0;font-weight:700;font-size:15.5px;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.rsh0{margin:0;font-weight:700;font-size:15.5px}
+.rsl{margin:3px 0 0;font-size:14px;line-height:1.55}.rsl b{color:var(--muted);font-weight:600;margin-right:2px}
+.rfacts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:14.5px}.rfacts dt{color:var(--muted);font-weight:600}.rfacts dd{margin:0}
+.rvanc{margin:6px 0 2px;font-size:13.5px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
 .rvref table{width:100%;border-collapse:collapse;margin:6px 0;font-size:14px;color:var(--ink)}
 .rvref th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:4px 0;border-bottom:1px solid var(--line)}
 .rvref td{padding:5px 0;border-bottom:1px solid var(--line)}.rvref em{color:var(--rv);font-weight:600}
@@ -121,9 +145,15 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 .bar{width:220px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:4%;background:var(--accent);transition:width .2s}
 @media (max-width:1360px){#hint{display:none}}
 @media (max-width:899px){
-  #top{left:8px;right:8px;top:8px;width:auto;padding:10px 12px 8px;border-radius:12px}
-  h1{font-size:24px}
-  .lead{display:none}
+  #top{left:8px;right:8px;top:8px;max-width:none;padding:6px 8px;border-radius:12px}
+  .brand{display:none}
+  .lg{display:none}
+  .menus{flex-wrap:nowrap}
+  .mb{padding:0 9px;font-size:14.5px}
+  .mi{position:static}
+  .dd{left:0;right:0;top:calc(100% + 4px);min-width:0;max-height:60vh;overflow:auto}
+  #top{position:fixed}
+  .showing{font-size:12.5px}
   #optbtn{display:block}
   .chiprow{flex-wrap:nowrap;overflow-x:auto;margin:8px -12px 0;padding:0 12px 4px;scrollbar-width:none}
   .chiprow::-webkit-scrollbar{display:none}
@@ -142,12 +172,19 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 </style>
 </head>
 <body>
-<canvas id="gl" aria-label="Interactive 3D relief map of the Indian subcontinent showing ancient sites"></canvas>
+<canvas id="gl" aria-label="Interactive 3D relief map of India: ancient sites, geography and environment"></canvas>
 <div id="labels"></div>
 <header id="top" class="card">
-  <div class="tt"><h1>Ancient India in 3D</h1><button id="optbtn" type="button" aria-expanded="false" aria-controls="opts">Map options</button></div>
-  <p class="lead">Stone Age camps to the sixteen Mahajanapadas, on a relief model of the subcontinent. Tap a layer to show or hide it, or tap any state to see everything in it.</p>
-  <div class="chiprow"><div id="chips" class="chips" role="group" aria-label="Layers"></div><button id="allcats" class="link" type="button">Hide all</button></div>
+  <div class="mbar">
+    <button id="brand" class="brand" type="button" title="Show everything and reset the view">India in 3D</button>
+    <nav class="menus" aria-label="Map layers">
+      <div class="mi" data-s="his"><button class="mb" type="button" aria-haspopup="true" aria-expanded="false"><span class="lg">Ancient </span>History<i class="car"></i></button><div class="dd" role="menu" hidden></div></div>
+      <div class="mi" data-s="geo"><button class="mb" type="button" aria-haspopup="true" aria-expanded="false">Geography<i class="car"></i></button><div class="dd" role="menu" hidden></div></div>
+      <div class="mi" data-s="env"><button class="mb" type="button" aria-haspopup="true" aria-expanded="false">Environment<i class="car"></i></button><div class="dd" role="menu" hidden></div></div>
+    </nav>
+    <button id="optbtn" type="button" aria-expanded="false" aria-controls="opts" aria-label="Map options"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="7" cy="5" r="2" fill="var(--chip)" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="10" r="2" fill="var(--chip)" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="15" r="2" fill="var(--chip)" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  </div>
+  <div class="chiprow"><span id="showing" class="showing"></span><div id="chips" class="chips" role="group" aria-label="Layers"></div><button id="allcats" class="link" type="button">Show everything</button></div>
 </header>
 <div id="opts" class="card">
   <label class="rng">Relief <input id="exag" type="range" min="0" max="45" step="1" value="22"><output id="exagout">×22</output></label>
@@ -163,12 +200,12 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   <div class="key"><span><i class="k1"></i>India</span><span><i class="k2"></i>River (Rigvedic name below)</span><span><i class="k3"></i>Old channel</span><span><i class="k4"></i>Janapada (approx.)</span></div>
 </div>
 <aside id="panel" class="card" aria-label="Sites">
-  <button id="sheetbtn" class="sheetbtn" type="button" aria-expanded="false"><span id="ptitle">All sites</span><span class="chev"></span></button>
-  <label class="search"><input id="q" type="search" placeholder="Search sites, rulers, finds…" autocomplete="off" aria-label="Search sites"></label>
+  <button id="sheetbtn" class="sheetbtn" type="button" aria-expanded="false"><span id="ptitle">Everything on the map</span><span class="chev"></span></button>
+  <label class="search"><input id="q" type="search" placeholder="Search places, rivers, finds…" autocomplete="off" aria-label="Search sites"></label>
   <div id="pbody"></div>
 </aside>
-<p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · click a pin or a state for details</p>
+<p id="hint">Drag to rotate · scroll or pinch to zoom · right-drag or two fingers to pan · click a pin, river, range or state for details</p>
 <div id="loader"><div class="lcard"><b>Building the relief model…</b><div class="bar"><i id="loadbar"></i></div><span id="loadtxt">Loading terrain</span><span class="slow">Still loading? Reload the page, or open it in Chrome or Safari. Previews inside the Google Drive or Files app can’t run the 3D map.</span></div></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

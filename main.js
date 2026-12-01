@@ -1,12 +1,53 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RIVERS, RIVER_LABELS, REGION_CAPITALS } from './data.js';
+import { CATS, PLACES as HIST, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS as RIVERS0, EXTRA_RIVERS as EXTRA0, RIVER_LABELS as RL0, REGION_CAPITALS } from './data.js';
+import { ENV_PLACES } from './env.js';
+import { GEO_PLACES, RANGES, TRIB_LINES, RIVERS2, RIVER_SYSTEMS } from './geodata.js';
 
 {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const LIST_ORDER = ['pal', 'mes', 'neo', 'har', 'mjp', 'bud', 'jai'];
+  Object.assign(CATS, {
+    mtn: { name: 'Mountains', long: 'Mountain peaks and ranges', color: '#495057', era: 'Highest peaks with heights; ranges are drawn as brown ridgelines', shape: 'peak' },
+    pas: { name: 'Passes', long: 'Mountain passes and gaps', color: '#c92a2a', era: 'Through the Himalaya, the north-west frontier and the Western Ghats', shape: 'ring' },
+    riv: { name: 'Rivers & tributaries', long: 'Rivers, tributaries and distributaries', color: '#1c7ed6', era: 'Each river system with its left- and right-bank tributaries and distributaries', shape: 'wave' },
+    ntp: { name: 'National parks', long: 'National parks', color: '#5c940d', era: 'A selection of about 80 of India’s 106 national parks', shape: 'tree' },
+    tgr: { name: 'Tiger reserves', long: 'Tiger reserves', color: '#f76707', era: 'All 58 tiger reserves under Project Tiger (NTCA list, October 2026)', shape: 'sphere' },
+    wet: { name: 'Wetlands', long: 'Other important wetlands', color: '#0ca678', era: 'Salt marshes, mangroves and lagoons; Ramsar sites are a separate layer', shape: 'pill' },
+    ram: { name: 'Ramsar sites', long: 'Ramsar sites', color: '#1971c2', era: 'All 103 Wetlands of International Importance in India (as of 15 October 2026)', shape: 'drop' },
+    wls: { name: 'Wildlife sanctuaries', long: 'Wildlife sanctuaries', color: '#8d5b2e', era: 'A selection of well-known sanctuaries', shape: 'penta' },
+    lak: { name: 'Lakes', long: 'Lakes', color: '#4dabf7', era: 'Natural lakes, lagoons and major reservoirs', shape: 'disc' },
+  });
+  const ONE = { mtn: 'Mountain peak', pas: 'Mountain pass', ntp: 'National park', tgr: 'Tiger reserve', wet: 'Wetland', ram: 'Ramsar site', wls: 'Wildlife sanctuary', lak: 'Lake' };
+  const ONE1 = { mtn: 'Mountain', pas: 'Pass', ntp: 'National park', tgr: 'Tiger reserve', wet: 'Wetland', ram: 'Ramsar site', wls: 'Wildlife sanctuary', lak: 'Lake' };
+  const SECTIONS = [
+    { id: 'his', n: 'Ancient History', layers: ['har', 'jai', 'pal', 'mes', 'neo', 'bud', 'mjp'] },
+    { id: 'geo', n: 'Geography', layers: ['mtn', 'pas', 'riv'] },
+    { id: 'env', n: 'Environment', layers: ['ntp', 'tgr', 'wet', 'ram', 'wls', 'lak'] },
+  ];
+  const ORDER = ['mjp', 'bud', 'jai', 'har', 'neo', 'mes', 'pal', 'tgr', 'ntp', 'wls', 'ram', 'wet', 'lak', 'mtn', 'pas'];
+  const LAYERS = ['pal', 'mes', 'neo', 'har', 'mjp', 'bud', 'jai', 'mtn', 'pas', 'riv', 'ntp', 'tgr', 'wls', 'wet', 'ram', 'lak'];
+  const LIST_ORDER = LAYERS;
+  const RIVERS = {};
+  for (const k in RIVERS0) RIVERS[k] = { ...RIVERS0[k], ...(RIVERS2[k] || {}) };
+  for (const k in RIVERS2) if (!RIVERS[k]) RIVERS[k] = { ...RIVERS2[k] };
+  const EXTRA_RIVERS = [...EXTRA0, ...TRIB_LINES];
+  const trKey = (n) => n.toLowerCase().replace(/[^a-z]/g, '');
+  const midPt = (c) => c[Math.floor(c.length / 2)];
+  const RIVER_LABELS = [...RL0, ...TRIB_LINES.map((t) => [trKey(t.n), t.n, ...midPt(t.c), 'minor']),
+    ['tista', 'Tista', 88.55, 26.6, 'minor'], ['luhit', 'Luhit', 96.2, 27.9, 'minor'], ['tel', 'Tel', 83.3, 20.3, 'minor'], ['wainganga', 'Wainganga', 79.9, 21.3, 'minor'],
+    ['indravati', 'Indravati', 81.5, 19.2, 'minor'], ['bhima', 'Bhima', 75.9, 17.7, 'minor'], ['kolidam', 'Kolidam', 79.4, 11.2, 'minor'], ['mahi', 'Mahi', 73.6, 22.9, 'minor'],
+    ['brahmani', 'Brahmani', 85.3, 21.3, 'minor'], ['penner', 'Penner', 79.2, 14.6, 'minor'], ['palar', 'Palar', 79.3, 12.6, 'minor']];
+  const PM = new Map();
+  for (const p of [...HIST, ...ENV_PLACES, ...GEO_PLACES]) {
+    const e = PM.get(p.id);
+    if (e) { Object.assign(e.f, p.f); e.p = Math.min(e.p, p.p); } else PM.set(p.id, { ...p, f: { ...p.f } });
+  }
+  const PLACES = [...PM.values()];
+  const RANGE_DUP = new Set(['H I M A L A Y A', 'Hindu Kush', 'Karakoram', 'Vindhya Range', 'Satpura Range', 'Aravalli', 'Western Ghats', 'Eastern Ghats']);
+  const isFeature = (id) => /^(river|range)-/.test(id || '');
+  const sysMembers = (x) => [...(x.head || []), ...x.left, ...x.right, ...x.dist, ...(x.others || [])];
   const JP_ORDER = ['Anga', 'Magadha', 'Kashi', 'Kosala', 'Vajji', 'Malla', 'Chedi', 'Vatsa', 'Kuru', 'Panchala', 'Matsya', 'Surasena', 'Assaka', 'Avanti', 'Gandhara', 'Kamboja'];
   const ICON = {
     brick: '<rect x="1.5" y="4" width="11" height="6.5" rx="1"/>',
@@ -16,13 +57,22 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
     dome: '<path d="M2.6 10.2a4.4 4.4 0 0 1 8.8 0z"/><rect x="1.4" y="10.2" width="11.2" height="2.3" rx=".6"/><rect x="6.2" y="3.4" width="1.6" height="2.4"/>',
     diamond: '<path d="M7 1.2 12.4 7 7 12.8 1.6 7z"/>',
     hex: '<path d="M4 2h6l3 5-3 5H4L1 7z"/>',
+    peak: '<path d="M5 3l4.6 9.5H.4zM10 5.6l3.6 6.9H6.4z"/>',
+    ring: '<path fill-rule="evenodd" d="M7 2a5 5 0 1 1 0 10A5 5 0 0 1 7 2zm0 2.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>',
+    wave: '<path d="M1 5.2c2-2 4-2 6 0s4 2 6 0v3.6c-2 2-4 2-6 0s-4-2-6 0z"/>',
+    tree: '<path d="M7 1l4.6 7H9.2l3 4.5H1.8l3-4.5H2.4z"/>',
+    sphere: '<circle cx="7" cy="7" r="5"/>',
+    pill: '<rect x="1" y="4.5" width="12" height="5" rx="2.5"/>',
+    drop: '<path d="M7 1.5S2.8 6.4 2.8 9a4.2 4.2 0 0 0 8.4 0C11.2 6.4 7 1.5 7 1.5z"/>',
+    penta: '<path d="M7 1.5l5.5 4-2.1 6.5H3.6L1.5 5.5z"/>',
+    disc: '<ellipse cx="7" cy="7" rx="6" ry="3.4"/>',
   };
   const icon = (c) => `<svg class="ic" viewBox="0 0 14 14" aria-hidden="true" style="fill:${CATS[c].color}">${ICON[CATS[c].shape]}</svg>`;
 
-  const state = { enabled: Object.fromEntries(ORDER.map((c) => [c, true])), sel: null, region: null, hover: null, q: '' };
+  const state = { enabled: Object.fromEntries(LAYERS.map((c) => [c, true])), sel: null, region: null, hover: null, q: '', sec: null };
   const opt = { labels: true, rivers: true, rnames: true, borders: true, states: true, regions: true, exag: 22 };
   const norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').toLowerCase();
-  const rvLine = (k) => { const r = RIVERS[k]; return r.rv ? `Rigvedic: ${r.rv}` : r.anc ? `Ancient: ${r.anc.split(' · ')[0]}` : ''; };
+  const rvLine = (k) => { const r = RIVERS[k]; return r.rv ? `Rigvedic: ${r.rv}` : r.anc ? `Ancient: ${r.anc.split(' · ')[0].split(',')[0].replace(/ \(.*\)$/, '')}` : ''; };
 
   // ---------- loading with progress ----------
   const loaderBar = $('#loadbar'), loaderTxt = $('#loadtxt');
@@ -40,7 +90,7 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
   const hasGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
   const toBitmap = (blob) => (window.createImageBitmap ? createImageBitmap(blob) : Promise.reject(new Error('no ImageBitmap')))
     .catch(() => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }));
-  const emb = window.__EMBED, VERSION = '4';
+  const emb = window.__EMBED, VERSION = '5';
   if (!hasGL2) fail('This browser cannot show the 3D map (WebGL 2 is switched off or not supported). Please open it in an up-to-date Chrome or Safari.');
   else Promise.all([
     emb ? Promise.resolve(emb.geo) : fetchBytes('geo.json?v=' + VERSION).then((b) => b.text()).then(JSON.parse),
@@ -149,6 +199,13 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
         ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 11; ctx.stroke();
         ctx.strokeStyle = '#f76707'; ctx.lineWidth = 6; ctx.stroke();
       }
+      if (state.enabled.mtn) {
+        for (const [id, , , c] of RANGES) {
+          const hi = state.sel === 'range-' + id;
+          pathRing(c); ctx.strokeStyle = hi ? 'rgba(247,103,7,.6)' : 'rgba(122,74,32,.38)'; ctx.lineWidth = hi ? 26 : 20; ctx.stroke();
+          pathRing(c); ctx.strokeStyle = hi ? '#d9480f' : 'rgba(96,52,18,.9)'; ctx.lineWidth = 4.5; ctx.setLineDash([3, 10]); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
       if (opt.rivers) {
         ctx.strokeStyle = '#3d84bd';
         for (const rv of geo.vec.rivers) {
@@ -156,8 +213,15 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
           pathRing(rv.c); ctx.stroke();
         }
         ctx.lineWidth = 1.9;
-        for (const er of EXTRA_RIVERS) { ctx.setLineDash(er.dash ? [8, 6] : []); pathRing(er.c); ctx.stroke(); }
-        ctx.setLineDash([10, 7]); ctx.lineWidth = 2.6; pathRing(SARASVATI); ctx.stroke(); ctx.setLineDash([]);
+        for (const er of EXTRA_RIVERS) { ctx.strokeStyle = er.dist ? '#1098ad' : '#3d84bd'; ctx.setLineDash(er.dash ? [8, 6] : []); pathRing(er.c); ctx.stroke(); }
+        ctx.strokeStyle = '#3d84bd'; ctx.setLineDash([10, 7]); ctx.lineWidth = 2.6; pathRing(SARASVATI); ctx.stroke(); ctx.setLineDash([]);
+      }
+      const rsel = state.sel && state.sel.startsWith('river-') ? state.sel.slice(6) : null;
+      if (rsel) {
+        const sys = RIVER_SYSTEMS.find((x) => x.main === rsel);
+        const drawRv = (k, w, col) => { for (const c of RV_LINES[k] || []) { pathRing(c); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = w + 5; ctx.stroke(); pathRing(c); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); } };
+        if (sys) for (const k of [...(sys.head || []), ...sys.left, ...sys.right, ...sys.dist]) drawRv(k, 3.2, '#ff922b');
+        drawRv(rsel, 5.5, '#e8590c');
       }
       if (opt.borders) {
         ctx.strokeStyle = 'rgba(70,52,40,.55)'; ctx.lineWidth = 1.7;
@@ -166,6 +230,7 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       }
       for (const [t, lon, lat, size, rot, kind] of MAP_LABELS) {
         if (kind === 'river' && !opt.rivers) continue;
+        if (kind === 'mtn' && state.enabled.mtn && RANGE_DUP.has(t)) continue;
         const [x, y] = px(lon, lat);
         ctx.save(); ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180);
         ctx.font = `${kind === 'river' ? 'italic ' : ''}${size}px "Rozha One", Georgia, serif`;
@@ -221,6 +286,14 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
     SH.dome.translate(0, -0.1, 0);
     SH.diamond = new THREE.OctahedronGeometry(0.145); SH.diamond.scale(1, 1.15, 1);
     SH.hex = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 6);
+    SH.peak = new THREE.ConeGeometry(0.14, 0.3, 4);
+    SH.ring = new THREE.TorusGeometry(0.1, 0.035, 8, 22);
+    SH.tree = new THREE.ConeGeometry(0.12, 0.3, 7);
+    SH.sphere = new THREE.SphereGeometry(0.115, 18, 12);
+    SH.pill = new THREE.CapsuleGeometry(0.06, 0.16, 4, 10); SH.pill.rotateZ(Math.PI / 2);
+    SH.drop = new THREE.LatheGeometry([[0, -0.11], [0.06, -0.09], [0.095, -0.05], [0.1, 0], [0.08, 0.05], [0.045, 0.1], [0, 0.16]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
+    SH.penta = new THREE.DodecahedronGeometry(0.13);
+    SH.disc = new THREE.CylinderGeometry(0.15, 0.15, 0.05, 20);
     const MAT = Object.fromEntries(ORDER.map((c) => [c, new THREE.MeshLambertMaterial({ color: CATS[c].color, emissive: CATS[c].color, emissiveIntensity: 0.3 })]));
     const stickGeo = new THREE.CylinderGeometry(0.014, 0.014, 1, 6); stickGeo.translate(0, 0.5, 0);
     const stickMat = new THREE.MeshLambertMaterial({ color: 0x3a2e27 });
@@ -281,14 +354,22 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       const el = document.createElement('div'); el.className = 'rlbl'; el.textContent = j.n; labelsEl.appendChild(el);
       return { j, el, w: 0, vis: false };
     });
-    const riverLabels = RIVER_LABELS.map(([k, match, lon, lat]) => {
+    const riverLabels = RIVER_LABELS.map(([k, match, lon, lat, minor]) => {
       const lines = RV_LINES[k];
       let best = [lon, lat], bd = Infinity;
       for (const c of lines) for (const [x, y] of c) { const d = (x - lon) ** 2 + (y - lat) ** 2; if (d < bd) { bd = d; best = [x, y]; } }
-      const el = document.createElement('div'); el.className = 'rvl';
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'rvl';
       el.innerHTML = `<b>${esc(RIVERS[k].now)}</b><span>${esc(rvLine(k))}</span>`;
+      el.addEventListener('click', (e) => { e.stopPropagation(); select('river-' + k, true); });
       labelsEl.appendChild(el);
-      return { k, lon: best[0], lat: best[1], el, w: 0, vis: false };
+      return { k, lon: best[0], lat: best[1], el, w: 0, vis: false, minor: !!minor };
+    });
+    const rangeLabels = RANGES.map(([id, n, , c]) => {
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'rgl'; el.textContent = n;
+      el.addEventListener('click', (e) => { e.stopPropagation(); select('range-' + id, true); });
+      labelsEl.appendChild(el);
+      const m = midPt(c);
+      return { id, lon: m[0], lat: m[1], el, w: 0, vis: false };
     });
     const stateLabels = REG.map((r) => {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'stl'; el.textContent = r.id === 'dadra-and-nagar-haveli-and-daman-and-diu' ? 'Daman, Diu & DNH' : r.n.replace(/ and /g, ' & ').replace(' Capital Territory', '');
@@ -307,7 +388,8 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
     const home = () => {
       const wide = innerWidth >= 900, VHh = innerHeight;
       const availW = wide ? innerWidth - (panel.offsetWidth + 24) : innerWidth;
-      const availH = wide ? VHh : VHh - topEl.offsetHeight - 70;
+      const barB = topEl.offsetTop + topEl.offsetHeight + 8;
+      const availH = wide ? VHh - barB : VHh - topEl.offsetHeight - 70;
       const a = availW / VHh, portrait = innerWidth / innerHeight < 0.85;
       const polar = portrait ? 0.42 : 0.6;
       const Weff = portrait ? 29 * KX : W, m = portrait ? 1.0 : 1.1;
@@ -350,7 +432,7 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       offX = 0; offY = 0;
       if (wide) {
         offX = (panel.offsetWidth + 24) / 2;
-        document.documentElement.style.setProperty('--ptop', (topEl.offsetHeight + 28) + 'px');
+        offY = -(topEl.offsetTop + topEl.offsetHeight + 8) / 2;
       } else {
         const freeTop = topEl.offsetTop + topEl.offsetHeight, freeBot = VH - panel.offsetHeight;
         offY = VH / 2 - (freeTop + freeBot) / 2;
@@ -437,11 +519,18 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
         r.sx = pt.x; r.sy = pt.y; r.ok = pt.ok;
         cand.push({ r, pri: 1.5 });
       }
+      const rsel = state.sel && state.sel.startsWith('river-') ? state.sel.slice(6) : null;
       for (const r of riverLabels) {
-        if (!(opt.rivers && opt.rnames && opt.labels)) { if (r.vis) { r.el.style.display = 'none'; r.vis = false; } continue; }
+        if (!(opt.rivers && opt.rnames && opt.labels) || (r.minor && !state.enabled.riv && r.k !== rsel)) { if (r.vis) { r.el.style.display = 'none'; r.vis = false; } continue; }
         const pt = project(toX(r.lon), groundY(r.lon, r.lat) + 0.02, toZ(r.lat));
         r.sx = pt.x; r.sy = pt.y; r.ok = pt.ok && pt.x > -60 && pt.x < VW + 60 && pt.y > -30 && pt.y < VH + 30;
-        cand.push({ r, pri: MAJOR_RV.has(r.k) ? 1.8 : 2.6 });
+        cand.push({ r, pri: r.k === rsel ? 0.3 : MAJOR_RV.has(r.k) ? 1.8 : r.minor ? 2.9 : 2.6 });
+      }
+      for (const r of rangeLabels) {
+        if (!(state.enabled.mtn && opt.labels)) { if (r.vis) { r.el.style.display = 'none'; r.vis = false; } continue; }
+        const pt = project(toX(r.lon), groundY(r.lon, r.lat) + 0.05, toZ(r.lat));
+        r.sx = pt.x; r.sy = pt.y; r.ok = pt.ok && pt.x > -60 && pt.x < VW + 60 && pt.y > -30 && pt.y < VH + 30;
+        cand.push({ r, pri: state.sel === 'range-' + r.id ? 0.3 : 2.2 });
       }
       for (const s of stateLabels) {
         if (!(opt.labels && opt.states)) { if (s.vis) { s.el.style.display = 'none'; s.vis = false; } continue; }
@@ -511,28 +600,62 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       renderer.render(scene, camera);
     }
 
-    // ---------- UI: chips ----------
-    const counts = Object.fromEntries(ORDER.map((c) => [c, PLACES.filter((p) => p.f[c]).length]));
-    const chipsEl = $('#chips');
-    chipsEl.innerHTML = LIST_ORDER.map((c) => `<button type="button" class="chip" data-c="${c}" aria-pressed="true" style="--c:${CATS[c].color}">${icon(c)}<span>${esc(CATS[c].name)}</span><b>${counts[c]}</b></button>`).join('');
+    // ---------- UI: menu bar and layer chips ----------
+    const counts = Object.fromEntries(LAYERS.map((c) => [c, c === 'riv' ? new Set(RIVER_SYSTEMS.flatMap((x) => [x.main, ...sysMembers(x)]).filter(Boolean)).size : PLACES.filter((p) => p.f[c]).length]));
+    const chipsEl = $('#chips'), menuEls = [...document.querySelectorAll('.mi')];
+    for (const mi of menuEls) {
+      const sct = SECTIONS.find((x) => x.id === mi.dataset.s);
+      mi.querySelector('.dd').innerHTML = `<button type="button" role="menuitem" class="ddi all" data-show="${sct.id}">All of ${esc(sct.n)}</button>` +
+        sct.layers.map((c) => `<button type="button" role="menuitem" class="ddi" data-show="${c}" style="--c:${CATS[c].color}">${icon(c)}<span>${esc(CATS[c].name)}</span><b>${counts[c]}</b></button>`).join('');
+      mi.querySelector('.mb').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = mi.classList.contains('open');
+        closeMenus();
+        if (!open) { mi.classList.add('open'); mi.querySelector('.mb').setAttribute('aria-expanded', 'true'); mi.querySelector('.dd').hidden = false; const f = mi.querySelector('.ddi'); if (f) f.focus(); }
+      });
+      mi.querySelector('.dd').addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) { show(b.dataset.show); closeMenus(); } });
+    }
+    function closeMenus() {
+      for (const mi of menuEls) { mi.classList.remove('open'); mi.querySelector('.mb').setAttribute('aria-expanded', 'false'); mi.querySelector('.dd').hidden = true; }
+    }
+    addEventListener('click', (e) => { if (!e.target.closest('.mi')) closeMenus(); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+    function show(target) {
+      const sct = SECTIONS.find((x) => x.id === target);
+      const keep = target === 'all' ? LAYERS : sct ? sct.layers : [target];
+      for (const c of LAYERS) state.enabled[c] = keep.includes(c);
+      state.sec = target === 'all' ? null : (sct || SECTIONS.find((x) => x.layers.includes(target))).id;
+      if (state.sel && !isFeature(state.sel) && byId[state.sel] && !byId[state.sel].active.length) state.sel = null;
+      if (state.sel && isFeature(state.sel) && !state.enabled[state.sel.startsWith('river-') ? 'riv' : 'mtn']) state.sel = null;
+      pins.forEach(layoutPin); drawMap(); updateMenuUI(); renderPanel(); invalidate();
+      const vis = PLACES.filter((p) => keep.some((c) => p.f[c]));
+      if (target !== 'all' && vis.length) {
+        const xs = vis.map((p) => p.lon), ys = vis.map((p) => p.lat);
+        if (target === 'riv') flyHome(); else flyToBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+      }
+    }
+    function updateMenuUI() {
+      for (const mi of menuEls) mi.classList.toggle('cur', state.sec === mi.dataset.s);
+      const sct = SECTIONS.find((x) => x.id === state.sec);
+      const all = LAYERS.every((c) => state.enabled[c]);
+      $('#showing').textContent = all ? 'Showing everything. Pick a menu to focus on one layer.' : sct ? sct.n + ':' : 'Custom view:';
+      chipsEl.innerHTML = all ? '' : (sct ? sct.layers : LAYERS).map((c) => `<button type="button" class="chip" data-c="${c}" aria-pressed="${state.enabled[c]}" style="--c:${CATS[c].color}">${icon(c)}<span>${esc(CATS[c].name)}</span><b>${counts[c]}</b></button>`).join('');
+      $('#allcats').hidden = all;
+      document.body.classList.toggle('show-all', all);
+    }
     chipsEl.addEventListener('click', (e) => {
       const b = e.target.closest('.chip'); if (!b) return;
       const c = b.dataset.c; state.enabled[c] = !state.enabled[c];
       b.setAttribute('aria-pressed', String(state.enabled[c]));
-      refreshPins(); if (c === 'mjp') drawMap();
+      pins.forEach(layoutPin); drawMap(); renderPanel(); invalidate();
     });
-    $('#allcats').addEventListener('click', () => {
-      const anyOff = ORDER.some((c) => !state.enabled[c]);
-      ORDER.forEach((c) => (state.enabled[c] = anyOff));
-      chipsEl.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(anyOff)));
-      $('#allcats').textContent = anyOff ? 'Hide all' : 'Show all';
-      refreshPins(); drawMap();
-    });
+    $('#allcats').addEventListener('click', () => show('all'));
+    $('#brand').addEventListener('click', () => { show('all'); select(null); flyHome(); });
     function refreshPins() {
       pins.forEach(layoutPin);
-      $('#allcats').textContent = ORDER.some((c) => !state.enabled[c]) ? 'Show all' : 'Hide all';
       renderPanel();
     }
+    updateMenuUI();
 
     // ---------- UI: options ----------
     const exag = $('#exag'), exagOut = $('#exagout');
@@ -561,6 +684,30 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       const s = (pl.n + ' ' + pl.loc + ' ' + (pl.jp || '') + ' ' + Object.values(pl.f).join(' ') + ' ' + Object.values(pl.u || {}).flat().join(' ') + ' ' + (pl.r || []).map((k) => Object.values(RIVERS[k]).join(' ')).join(' ')).toLowerCase();
       return state.q.split(/\s+/).every((w) => s.includes(w));
     }
+    function groupHTML(c, list, short) {
+      const items = list.filter((p) => p.f[c]);
+      if (c === 'mjp') items.sort((a, b) => JP_ORDER.indexOf(a.jp) - JP_ORDER.indexOf(b.jp));
+      else items.sort((a, b) => a.p - b.p || a.n.localeCompare(b.n));
+      if (!items.length) return null;
+      const sub = (p) => c === 'mjp' ? p.jp : short ? p.loc.split(',')[0] : p.loc;
+      return { n: items.length, html: `<section class="grp" style="--c:${CATS[c].color}"><h3>${icon(c)}${esc(CATS[c].long)}<small>${items.length}</small></h3><p class="era">${esc(CATS[c].era)}</p><ul>` +
+        items.map((p) => `<li><button type="button" data-id="${p.id}"><span class="nm">${esc(p.n)}</span><span class="ar">${esc(sub(p))}</span></button></li>`).join('') + '</ul></section>' };
+    }
+    const rvBtn = (k) => RIVERS[k] ? `<button type="button" class="lnk" data-id="river-${k}">${esc(RIVERS[k].now)}</button>` : '';
+    function riversListHTML() {
+      const q = state.q;
+      const sys = RIVER_SYSTEMS.filter((x) => !q || [x.n, ...[x.main, ...sysMembers(x)].filter(Boolean).map((k) => Object.values(RIVERS[k] || {}).join(' '))].join(' ').toLowerCase().includes(q));
+      if (!sys.length) return '';
+      const row = (lab, ks) => ks.length ? `<p class="rsl"><b>${lab}</b> ${ks.map(rvBtn).join(', ')}</p>` : '';
+      return `<section class="grp" style="--c:${CATS.riv.color}"><h3>${icon('riv')}${esc(CATS.riv.long)}<small>${sys.length}</small></h3><p class="era">${esc(CATS.riv.era)}</p>` +
+        sys.map((x) => `<div class="rsys">${x.main ? `<button type="button" class="rsh" data-id="river-${x.main}">${esc(x.n)}</button>` : `<p class="rsh0">${esc(x.n)}</p>`}${row('Headstreams:', x.head || [])}${row('Left bank:', x.left)}${row('Right bank:', x.right)}${row('Distributaries:', x.dist)}${row('', x.others || [])}</div>`).join('') + '</section>';
+    }
+    function rangesListHTML() {
+      const rs = RANGES.filter(([, n, t]) => !state.q || (n + ' ' + t).toLowerCase().includes(state.q));
+      if (!rs.length) return '';
+      return `<section class="grp" style="--c:#8a5a2b"><h3><svg class="ic" viewBox="0 0 14 14" aria-hidden="true" style="fill:#8a5a2b">${ICON.peak}</svg>Mountain ranges<small>${rs.length}</small></h3><ul>` +
+        rs.map(([id, n, t]) => `<li><button type="button" data-id="range-${id}"><span class="nm">${esc(n)}</span><span class="ar">${esc(t.split(';')[0])}</span></button></li>`).join('') + '</ul></section>';
+    }
     function groupsHTML(list, short) {
       let html = '', total = 0;
       for (const c of LIST_ORDER) {
@@ -583,18 +730,64 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
     };
     function renderPanel() {
       $('#q').closest('.search').hidden = !!(state.sel || state.region);
+      if (state.sel && isFeature(state.sel)) return renderFeature(state.sel);
       if (state.sel) return renderDetail(byId[state.sel].pl);
       if (state.region) return renderRegion(regById[state.region]);
-      let { html, total } = groupsHTML(PLACES.filter(matches));
+      let html = '', total = 0;
+      const list = PLACES.filter(matches);
+      for (const sct of SECTIONS) {
+        let sh = '';
+        for (const c of sct.layers) {
+          if (!state.enabled[c]) continue;
+          if (c === 'riv') { const r = riversListHTML(); if (r) { sh += r; total++; } continue; }
+          const g = groupHTML(c, list, false);
+          if (g) { sh += g.html; total += g.n; }
+          if (c === 'mtn') { const r = rangesListHTML(); if (r) { sh += r; total++; } }
+        }
+        if (sh) html += `<h2 class="sec">${esc(sct.n)}</h2>` + sh;
+      }
       if (!total) html = `<p class="empty">${state.q ? 'No sites match “' + esc(state.q) + '”.' : 'All layers are switched off. Turn a layer on above to list its sites.'}</p>`;
       body.innerHTML = (state.q ? '' : regionSelectHTML()) + html + riversHTML + aboutHTML;
-      $('#ptitle').textContent = state.q ? `${total} matching` : 'All sites';
+      $('#ptitle').textContent = state.q ? 'Search results' : state.sec ? SECTIONS.find((x) => x.id === state.sec).n : 'Everything on the map';
     }
     const RV_ICON = '<svg class="ic" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 4c2-1.6 4-1.6 6 0s4 1.6 6 0M1 8c2-1.6 4-1.6 6 0s4 1.6 6 0M1 12c2-1.6 4-1.6 6 0s4 1.6 6 0" fill="none" stroke="#3d84bd" stroke-width="1.6" stroke-linecap="round"/></svg>';
     function riverRow(k) {
       const r = RIVERS[k];
       const right = r.rv ? `<em>${esc(r.rv)}</em><span>Rigvedic name</span>` : r.anc ? `<em class="anc">${esc(r.anc.split(' · ')[0])}</em><span>ancient name · not in the Rigveda</span>` : '<span class="nr">Not named in the Rigveda</span>';
       return `<div class="rvrow"><div class="rvn"><b>${esc(r.now)}</b><span>present name</span></div><div class="rvv">${right}</div>${r.note ? `<p>${esc(r.note)}</p>` : ''}</div>`;
+    }
+    function renderFeature(id) {
+      const key = id.slice(6);
+      if (id.startsWith('river-')) {
+        const r = RIVERS[key];
+        const sys = RIVER_SYSTEMS.find((x) => x.main === key || sysMembers(x).includes(key));
+        const role = !sys ? 'River' : sys.main === key ? 'Main river' : (sys.head || []).includes(key) ? 'Headstream' : sys.left.includes(key) ? 'Left-bank tributary' : sys.right.includes(key) ? 'Right-bank tributary' : sys.dist.includes(key) ? 'Distributary' : 'River';
+        const sites = PLACES.filter((p) => (p.r || []).includes(key));
+        const row = (lab, ks) => ks.length ? `<p class="rsl"><b>${lab}</b> ${ks.map(rvBtn).join(', ')}</p>` : '';
+        $('#ptitle').textContent = 'River';
+        body.innerHTML = `<button type="button" class="back" id="back">← Back to the list</button>
+          <h2>${esc(r.now)}</h2>
+          <p class="loc">${esc(role)}${sys && sys.main && sys.main !== key ? ` · ${esc(sys.n)}` : sys && sys.main === key ? ` · ${esc(sys.n)}` : ''}</p>
+          <section class="rivers"><h4>${RV_ICON}Names</h4>${riverRow(key)}${r.anc ? `<p class="rvanc">Other names: ${esc(r.anc)}</p>` : ''}</section>
+          ${r.o || r.m ? `<dl class="rfacts">${r.o ? `<dt>Rises</dt><dd>${esc(r.o)}</dd>` : ''}${r.m ? `<dt>Ends</dt><dd>${esc(r.m)}</dd>` : ''}</dl>` : ''}
+          ${sys && sys.main === key ? `<section class="facet" style="--c:${CATS.riv.color}"><h4>${icon('riv')}${esc(sys.n)}</h4>${row('Headstreams:', sys.head || [])}${row('Left-bank tributaries:', sys.left)}${row('Right-bank tributaries:', sys.right)}${row('Distributaries:', sys.dist)}${sys.note ? `<p>${esc(sys.note)}</p>` : ''}</section>` : sys && sys.main ? `<p class="inreg">Part of the <button type="button" class="lnk" data-id="river-${sys.main}">${esc(sys.n)}</button></p>` : ''}
+          ${sites.length ? `<h5>Sites on this river</h5><ul class="near">${sites.map((o) => `<li><button type="button" data-id="${o.id}">${ORDER.filter((c) => o.f[c]).map(icon).join('')}<span class="nm">${esc(o.n)}</span><span class="ar">${esc(o.loc.split(',')[0])}</span></button></li>`).join('')}</ul>` : ''}
+          <p class="note">River courses for smaller tributaries are drawn approximately.</p>`;
+      } else {
+        const g = RANGES.find((x) => x[0] === key);
+        const near = (cat) => PLACES.filter((p) => p.f[cat] && g[3].some(([x, y]) => (x - p.lon) ** 2 + (y - p.lat) ** 2 < 0.8));
+        const pk = near('mtn'), ps = near('pas');
+        const li = (o) => `<li><button type="button" data-id="${o.id}">${ORDER.filter((c) => o.f[c]).map(icon).join('')}<span class="nm">${esc(o.n)}</span><span class="ar">${esc((o.f.mtn || o.f.pas || '').split('.')[0])}</span></button></li>`;
+        $('#ptitle').textContent = 'Mountain range';
+        body.innerHTML = `<button type="button" class="back" id="back">← Back to the list</button>
+          <h2>${esc(g[1])}</h2><p class="loc">Mountain range</p>
+          <section class="facet" style="--c:#8a5a2b"><p>${esc(g[2])}</p></section>
+          ${pk.length ? `<h5>Peaks on or near it</h5><ul class="near">${pk.map(li).join('')}</ul>` : ''}
+          ${ps.length ? `<h5>Passes on or near it</h5><ul class="near">${ps.map(li).join('')}</ul>` : ''}
+          <p class="note">Ridgelines are drawn approximately.</p>`;
+      }
+      $('#back').addEventListener('click', () => select(null));
+      body.scrollTop = 0;
     }
     function renderRegion(r) {
       const sites = PLACES.filter((p) => placeRegion[p.id] === r.id);
@@ -610,7 +803,7 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       body.innerHTML = `<button type="button" class="back" id="back">← All sites</button>
         <h2>${esc(r.n)}</h2>
         <p class="loc">${esc(r.k)}${r.cap ? ` · Capital today: ${esc(r.cap)}` : ''}</p>
-        ${stats.length ? `<div class="rstats">${stats.map(([c, n]) => `<span style="--c:${CATS[c].color}">${icon(c)}<b>${n}</b> ${c === 'mjp' ? `Mahajanapada capital${n > 1 ? 's' : ''}` : esc(CATS[c].name)}</span>`).join('')}</div>` : `<p class="empty">None of the sites on this map lie in ${esc(r.n)}.</p>`}
+        ${stats.length ? `<div class="rstats">${stats.map(([c, n]) => `<span style="--c:${CATS[c].color}">${icon(c)}<b>${n}</b> ${c === 'mjp' ? `Mahajanapada capital${n > 1 ? 's' : ''}` : esc(n === 1 && ONE1[c] ? ONE1[c] : CATS[c].name)}</span>`).join('')}</div>` : `<p class="empty">None of the sites on this map lie in ${esc(r.n)}.</p>`}
         ${jps.length ? `<section class="facet" style="--c:${CATS.mjp.color}"><h4>${icon('mjp')}Mahajanapadas here</h4><ul class="jpl">${jps.map((n) => { const caps = PLACES.filter((p) => p.jp === n && p.f.mjp); return `<li><b>${esc(n)}</b> — capital${caps.length > 1 ? 's' : ''} ${caps.map((p) => `<button type="button" class="lnk" data-id="${p.id}">${esc(p.n)}</button>`).join(', ')}</li>`; }).join('')}</ul></section>` : ''}
         ${finds.length ? `<section class="facet kfs" style="--c:var(--accent)"><h4>Key finds from sites here</h4><ul class="kf">${finds.map((p) => `<li><button type="button" data-id="${p.id}"><b>${esc(p.n)}</b><span>${esc(Object.values(p.u).flat().slice(0, 3).join(' · '))}</span></button></li>`).join('')}</ul></section>` : ''}
         ${rv.length ? `<section class="rivers"><h4>${RV_ICON}Rivers in ${esc(r.n)}</h4>${rv.map(riverRow).join('')}</section>` : ''}
@@ -626,7 +819,7 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
         <h2>${esc(pl.n)}</h2>
         <p class="loc">${esc(pl.loc)} · ${pl.lat.toFixed(2)}° N, ${pl.lon.toFixed(2)}° E</p>
         ${rg && !state.region ? `<p class="inreg">In <button type="button" class="lnk" id="toreg">${esc(rg.n)}</button>: see all its sites</p>` : ''}
-        ${ORDER.filter((c) => pl.f[c]).map((c) => `<section class="facet" style="--c:${CATS[c].color}"><h4>${icon(c)}${c === 'mjp' ? 'Capital of ' + esc(pl.jp) : esc(CATS[c].name) + ' site'}</h4><p>${esc(pl.f[c])}</p>${pl.u && pl.u[c] ? `<h6>Unique finds</h6><ul class="uf">${pl.u[c].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`).join('')}
+        ${ORDER.filter((c) => pl.f[c]).map((c) => `<section class="facet" style="--c:${CATS[c].color}"><h4>${icon(c)}${c === 'mjp' ? 'Capital of ' + esc(pl.jp) : esc(ONE[c] || CATS[c].name + ' site')}</h4><p>${esc(pl.f[c])}</p>${pl.u && pl.u[c] ? `<h6>Unique finds</h6><ul class="uf">${pl.u[c].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`).join('')}
         ${pl.r ? `<section class="rivers"><h4>${RV_ICON}${pl.r.length > 1 ? 'Rivers nearby' : 'River nearby'}</h4>${pl.r.map(riverRow).join('')}</section>` : ''}
         <h5>Nearby</h5><ul class="near">${near.map(({ o, d }) => `<li><button type="button" data-id="${o.id}">${ORDER.filter((c) => o.f[c]).map(icon).join('')}<span class="nm">${esc(o.n)}</span><span class="ar">${Math.round(d)} km</span></button></li>`).join('')}</ul>`;
       $('#back').addEventListener('click', () => select(null));
@@ -643,11 +836,14 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
     $('#sheetbtn').addEventListener('click', () => { const o = document.body.classList.toggle('sheet-open'); $('#sheetbtn').setAttribute('aria-expanded', String(o)); resize(); });
 
     function select(id, doFly) {
+      if (isFeature(id)) return selectFeature(id, doFly);
+      const wasFeature = isFeature(state.sel);
       state.sel = id;
+      if (wasFeature) drawMap();
       if (id && state.region && placeRegion[id] !== state.region) { state.region = null; drawMap(); }
       if (id) {
         const p = byId[id];
-        for (const c of ORDER) if (p.pl.f[c] && !state.enabled[c]) { state.enabled[c] = true; chipsEl.querySelector(`[data-c="${c}"]`).setAttribute('aria-pressed', 'true'); }
+        if (!ORDER.some((c) => p.pl.f[c] && state.enabled[c])) { for (const c of ORDER) if (p.pl.f[c]) state.enabled[c] = true; updateMenuUI(); drawMap(); }
         refreshPins();
         if (doFly) flyTo(p.pos.clone(), Math.min(camera.position.distanceTo(controls.target), 11));
         selT = performance.now();
@@ -656,6 +852,25 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
       } else {
         try { history.replaceState(null, '', state.region ? '#region-' + state.region : location.pathname + location.search); } catch (e) { /* ignore */ }
       }
+      renderPanel(); invalidate();
+    }
+    function flyToBox(x0, y0, x1, y1) {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, size = Math.max((x1 - x0) * KX, y1 - y0);
+      flyTo(new THREE.Vector3(toX(cx), Math.max(0, groundY(cx, cy)), toZ(cy)), Math.min(60, Math.max(6, size * 2.3)));
+    }
+    function featureLines(id) {
+      return id.startsWith('river-') ? (RV_LINES[id.slice(6)] || []) : [(RANGES.find((r) => r[0] === id.slice(6)) || [])[3] || []];
+    }
+    function selectFeature(id, doFly) {
+      state.sel = id; state.region = null;
+      const need = id.startsWith('river-') ? 'riv' : 'mtn';
+      if (id.startsWith('range-') && !state.enabled.mtn) { state.enabled.mtn = true; updateMenuUI(); pins.forEach(layoutPin); }
+      drawMap();
+      const pts = featureLines(id).flat();
+      if (doFly && pts.length) flyToBox(Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1])));
+      try { history.replaceState(null, '', '#' + id); } catch (e) { /* ignore */ }
+      if (innerWidth < 900 && !document.body.classList.contains('sheet-open')) { document.body.classList.add('sheet-open'); $('#sheetbtn').setAttribute('aria-expanded', 'true'); resize(); }
+      void need;
       renderPanel(); invalidate();
     }
     function selectRegion(id, doFly) {
@@ -677,13 +892,13 @@ import { CATS, ORDER, PLACES, JANAPADAS, SARASVATI, MAP_LABELS, RIVERS, EXTRA_RI
     addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (state.sel) select(null); else if (state.region) selectRegion(null); });
     addEventListener('hashchange', () => {
       const id = location.hash.slice(1);
-      if (byId[id] && id !== state.sel) select(id, true);
+      if ((byId[id] || isFeature(id)) && id !== state.sel) select(id, true);
       else if (id.startsWith('region-') && regById[id.slice(7)] && id.slice(7) !== state.region) selectRegion(id.slice(7), true);
     });
 
     refreshPins();
     const h0 = location.hash.slice(1);
-    if (byId[h0]) select(h0, true);
+    if (byId[h0] || (isFeature(h0) && (RV_LINES[h0.slice(6)] || RANGES.some((r) => 'range-' + r[0] === h0)))) select(h0, true);
     else if (h0.startsWith('region-') && regById[h0.slice(7)]) selectRegion(h0.slice(7), true);
     $('#loader').classList.add('done');
     requestAnimationFrame(frame);

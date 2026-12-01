@@ -1,15 +1,12 @@
-# Ancient India in 3D
+# India in 3D
 
-An interactive 3D relief map of the Indian subcontinent showing:
+An interactive 3D relief map of the Indian subcontinent with three sections, chosen from the menu bar at the top left:
 
-- Palaeolithic, Mesolithic and Neolithic sites
-- Harappan (Indus Valley) sites, with their unique finds
-- The 16 Mahajanapadas and their capitals
-- Buddhist and Jain sites
-- Rivers with their present names and Rigvedic names (Ravi – Parushni, Jhelum – Vitasta, and so on)
-- Every Indian state and union territory (shown as on India's official map), Pakistan's provinces and neighbouring countries: click one to see all its sites, Mahajanapadas, rivers and key finds
+- **Ancient History**: Harappan, Jain, Palaeolithic, Mesolithic, Neolithic and Buddhist sites, and the 16 Mahajanapadas with their capitals (unique finds for Harappan and Neolithic sites)
+- **Geography**: mountain peaks and ranges, mountain passes, and river systems with their tributaries and distributaries (present and Rigvedic names)
+- **Environment**: national parks, all 58 tiger reserves, wetlands, all 103 Ramsar sites (as of 15 October 2026), wildlife sanctuaries and lakes
 
-Click any pin for the site's key facts, finds, nearby rivers and nearby sites, or click a state (or pick it from the list) for everything in that state. Built with [three.js](https://threejs.org).
+With nothing picked, everything is shown together. Picking a menu item shows only that layer. Click any pin, river, mountain range or state for details.
 
 ## Run it
 
@@ -25,7 +22,9 @@ then open http://localhost:8000.
 
 ## Edit and rebuild
 
-- `data.js` – all sites, facts, unique finds, Mahajanapadas, river names and state capitals
+- `data.js` – ancient sites, facts, unique finds, Mahajanapadas, river names and state capitals
+- `geodata.js` – peaks, passes, mountain ranges, tributaries, distributaries and river systems
+- `env.js` – tiger reserves, Ramsar sites, national parks, wildlife sanctuaries, wetlands and lakes
 - `main.js` – the 3D map and interface
 - `index.html` – page layout and styles
 
@@ -40,4 +39,5 @@ npm run build
 
 - Terrain: ETOPO1 global relief at 10 arc-minutes (NOAA), via Fatiando a Terra
 - Boundaries, states and rivers: Natural Earth (India's official point of view)
-- Mahajanapada extents and some prehistoric site locations are approximate.
+- Tiger reserves: NTCA list via Wikipedia; Ramsar sites: Ramsar list via Wikipedia (October 2026)
+- Mahajanapada extents, mountain ridgelines, smaller tributaries and some site locations are approximate.
