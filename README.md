@@ -6,7 +6,7 @@ An interactive 3D relief map of the Indian subcontinent with three sections, cho
 - **Geography**: mountain peaks (range by range, with the highest peak of each state and hill range) and ranges, mountain passes, and river systems with their tributaries and distributaries (present and Rigvedic names)
 - **Environment**: India's national parks (state by state), all 58 tiger reserves, wetlands, all 103 Ramsar sites (as of 15 October 2026), wildlife sanctuaries and lakes
 
-With nothing picked, everything is shown together. Picking a menu item shows only that layer. Click any pin, river, mountain range or state for details.
+The map starts empty. Picking a menu item shows only that layer. Clicking a state zooms into it, dims the rest of the map and shows everything in that state (or only the picked layer, if one is picked). Clicking a site from the list or search shows just that site. Click any pin, river, mountain range or state for details.
 
 ## Run it
 

@@ -72,7 +72,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
   };
   const icon = (c) => `<svg class="ic" viewBox="0 0 14 14" aria-hidden="true" style="fill:${CATS[c].color}">${ICON[CATS[c].shape]}</svg>`;
 
-  const state = { enabled: Object.fromEntries(LAYERS.map((c) => [c, true])), sel: null, region: null, hover: null, q: '', sec: null };
+  const state = { enabled: Object.fromEntries(LAYERS.map((c) => [c, false])), sel: null, region: null, hover: null, q: '', sec: null };
   const opt = { labels: true, rivers: true, rnames: true, borders: true, states: true, regions: true, exag: 22 };
   const norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').toLowerCase();
   const rvLine = (k) => { const r = RIVERS[k]; return r.rv ? `Rigvedic: ${r.rv}` : r.anc ? `Ancient: ${r.anc.split(' · ')[0].split(',')[0].replace(/ \(.*\)$/, '')}` : ''; };
@@ -208,9 +208,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       }
       const sr = state.region && regById[state.region];
       if (sr) {
+        ctx.beginPath(); ctx.rect(0, 0, TW, TH);
+        for (const ring of sr.rings) ring.forEach(([x, y], i) => { const [a, b] = px(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+        ctx.fillStyle = 'rgba(40,28,18,.42)'; ctx.fill('evenodd');
         ctx.beginPath();
         for (const ring of sr.rings) ring.forEach(([x, y], i) => { const [a, b] = px(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
-        ctx.fillStyle = 'rgba(255,146,43,.28)'; ctx.fill('evenodd');
+        ctx.fillStyle = 'rgba(255,146,43,.12)'; ctx.fill('evenodd');
         ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 11; ctx.stroke();
         ctx.strokeStyle = '#f76707'; ctx.lineWidth = 6; ctx.stroke();
       }
@@ -467,7 +470,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     const byId = Object.fromEntries(pins.map((p) => [p.pl.id, p]));
 
     function layoutPin(pin) {
-      pin.active = ORDER.filter((c) => pin.pl.f[c] && state.enabled[c]);
+      const anyOn = LAYERS.some((c) => state.enabled[c]);
+      const inReg = !state.region || placeRegion[pin.pl.id] === state.region;
+      pin.active = inReg ? ORDER.filter((c) => pin.pl.f[c] && (state.enabled[c] || (state.region && !anyOn))) : [];
+      if (!pin.active.length && pin.pl.id === state.sel) pin.active = ORDER.filter((c) => pin.pl.f[c]);
       pin.visible = pin.active.length > 0;
       pin.L = 0.62 + 0.22 * Math.max(0, pin.active.length - 1);
       if (pin.mt && pin.active.includes('mtn')) pin.L = pin.mt.mh - 0.1 + 0.22 * (pin.active.length - 1);
@@ -937,14 +943,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
     function show(target) {
       const sct = SECTIONS.find((x) => x.id === target);
-      const keep = target === 'all' ? LAYERS : sct ? sct.layers : [target];
+      const keep = sct ? sct.layers : [target];
       for (const c of LAYERS) state.enabled[c] = keep.includes(c);
-      state.sec = target === 'all' ? null : (sct || SECTIONS.find((x) => x.layers.includes(target))).id;
+      state.sec = (sct || SECTIONS.find((x) => x.layers.includes(target))).id;
       if (state.sel && !isFeature(state.sel) && byId[state.sel] && !byId[state.sel].active.length) state.sel = null;
       if (state.sel && isFeature(state.sel) && !state.enabled[state.sel.startsWith('river-') ? 'riv' : 'mtn']) state.sel = null;
       pins.forEach(layoutPin); drawMap(); updateMenuUI(); renderPanel(); invalidate();
       const vis = PLACES.filter((p) => keep.some((c) => p.f[c]));
-      if (target !== 'all' && vis.length) {
+      if (!state.region && vis.length) {
         const xs = vis.map((p) => p.lon), ys = vis.map((p) => p.lat);
         if (target === 'riv') flyHome(); else flyToBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
       }
@@ -952,11 +958,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     function updateMenuUI() {
       for (const mi of menuEls) mi.classList.toggle('cur', state.sec === mi.dataset.s);
       const sct = SECTIONS.find((x) => x.id === state.sec);
-      const all = LAYERS.every((c) => state.enabled[c]);
-      $('#showing').textContent = all ? 'Showing everything. Pick a menu to focus on one layer.' : sct ? sct.n + ':' : 'Custom view:';
-      chipsEl.innerHTML = all ? '' : (sct ? sct.layers : LAYERS).map((c) => `<button type="button" class="chip" data-c="${c}" aria-pressed="${state.enabled[c]}" style="--c:${CATS[c].color}">${icon(c)}<span>${esc(CATS[c].name)}</span><b>${counts[c]}</b></button>`).join('');
-      $('#allcats').hidden = all;
-      document.body.classList.toggle('show-all', all);
+      const none = !LAYERS.some((c) => state.enabled[c]);
+      const reg = state.region && regById[state.region];
+      $('#showing').textContent = none ? (reg ? `Everything in ${reg.n}. Pick a menu to show one layer.` : 'Pick a menu to show places, or click a state.') : (reg ? reg.n + ' · ' : '') + (sct ? sct.n + ':' : 'Custom view:');
+      chipsEl.innerHTML = none ? '' : (sct ? sct.layers : LAYERS).map((c) => `<button type="button" class="chip" data-c="${c}" aria-pressed="${state.enabled[c]}" style="--c:${CATS[c].color}">${icon(c)}<span>${esc(CATS[c].name)}</span><b>${counts[c]}</b></button>`).join('');
+      $('#allcats').hidden = none && !state.region;
+      document.body.classList.toggle('show-all', none);
     }
     chipsEl.addEventListener('click', (e) => {
       const b = e.target.closest('.chip'); if (!b) return;
@@ -964,8 +971,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       b.setAttribute('aria-pressed', String(state.enabled[c]));
       pins.forEach(layoutPin); drawMap(); renderPanel(); invalidate();
     });
-    $('#allcats').addEventListener('click', () => show('all'));
-    $('#brand').addEventListener('click', () => { show('all'); select(null); flyHome(); });
+    // clear the map back to empty
+    function clearMap() {
+      for (const c of LAYERS) state.enabled[c] = false;
+      state.sec = null; state.sel = null; state.region = null; state.q = ''; $('#q').value = '';
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+      pins.forEach(layoutPin); drawMap(); updateMenuUI(); renderPanel(); invalidate(); flyHome();
+    }
+    $('#allcats').addEventListener('click', clearMap);
+    $('#brand').addEventListener('click', clearMap);
     function refreshPins() {
       pins.forEach(layoutPin);
       renderPanel();
@@ -1050,10 +1064,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       if (state.region) return renderRegion(regById[state.region]);
       let html = '', total = 0;
       const list = PLACES.filter(matches);
+      const anyOn = LAYERS.some((c) => state.enabled[c]);
       for (const sct of SECTIONS) {
         let sh = '';
         for (const c of sct.layers) {
-          if (!state.enabled[c]) continue;
+          if (!state.enabled[c] && !(state.q && !anyOn)) continue;
           if (c === 'riv') { const r = riversListHTML(); if (r) { sh += r; total++; } continue; }
           const g = groupHTML(c, list, false);
           if (g) { sh += g.html; total += g.n; }
@@ -1061,9 +1076,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
         }
         if (sh) html += `<h2 class="sec">${esc(sct.n)}</h2>` + sh;
       }
-      if (!total) html = `<p class="empty">${state.q ? 'No sites match “' + esc(state.q) + '”.' : 'All layers are switched off. Turn a layer on above to list its sites.'}</p>`;
+      if (!total) html = `<p class="empty">${state.q ? 'No sites match “' + esc(state.q) + '”.' : anyOn ? 'All layers are switched off. Turn a layer on above to list its sites.' : 'The map is empty. Pick Ancient History, Geography or Environment from the menu, click a state on the map, or search for a place.'}</p>`;
       body.innerHTML = (state.q ? '' : regionSelectHTML()) + html + riversHTML + aboutHTML;
-      $('#ptitle').textContent = state.q ? 'Search results' : state.sec ? SECTIONS.find((x) => x.id === state.sec).n : 'Everything on the map';
+      $('#ptitle').textContent = state.q ? 'Search results' : state.sec ? SECTIONS.find((x) => x.id === state.sec).n : anyOn ? 'On the map' : 'Start here';
     }
     const RV_ICON = '<svg class="ic" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 4c2-1.6 4-1.6 6 0s4 1.6 6 0M1 8c2-1.6 4-1.6 6 0s4 1.6 6 0M1 12c2-1.6 4-1.6 6 0s4 1.6 6 0" fill="none" stroke="#3d84bd" stroke-width="1.6" stroke-linecap="round"/></svg>';
     function riverRow(k) {
@@ -1115,7 +1130,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       const rv = [...new Set([...riversIn(r), ...sites.flatMap((p) => p.r || [])])].sort((a, b) => (RIVERS[a].rv ? 0 : 1) - (RIVERS[b].rv ? 0 : 1));
       const finds = sites.filter((p) => p.u);
       const groups = groupsHTML(sites, true);
-      body.innerHTML = `<button type="button" class="back" id="back">← All sites</button>
+      body.innerHTML = `<button type="button" class="back" id="back">← Back to all of India</button>
         <h2>${esc(r.n)}</h2>
         <p class="loc">${esc(r.k)}${r.cap ? ` · Capital today: ${esc(r.cap)}` : ''}</p>
         ${stats.length ? `<div class="rstats">${stats.map(([c, n]) => `<span style="--c:${CATS[c].color}">${icon(c)}<b>${n}</b> ${c === 'mjp' ? `Mahajanapada capital${n > 1 ? 's' : ''}` : esc(n === 1 && ONE1[c] ? ONE1[c] : CATS[c].name)}</span>`).join('')}</div>` : `<p class="empty">None of the sites on this map lie in ${esc(r.n)}.</p>`}
@@ -1155,19 +1170,27 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       const wasFeature = isFeature(state.sel);
       state.sel = id;
       if (wasFeature) drawMap();
-      if (id && state.region && placeRegion[id] !== state.region) { state.region = null; drawMap(); }
+      if (id && state.region && placeRegion[id] !== state.region) { state.region = null; drawMap(); updateMenuUI(); }
       if (id) {
         const p = byId[id];
-        if (!ORDER.some((c) => p.pl.f[c] && state.enabled[c])) { for (const c of ORDER) if (p.pl.f[c]) state.enabled[c] = true; updateMenuUI(); drawMap(); }
         refreshPins();
         if (doFly) flyTo(p.pos.clone(), Math.min(camera.position.distanceTo(controls.target), 11));
         selT = performance.now();
         try { history.replaceState(null, '', '#' + id); } catch (e) { /* ignore */ }
         if (innerWidth < 900 && !document.body.classList.contains('sheet-open')) { document.body.classList.add('sheet-open'); $('#sheetbtn').setAttribute('aria-expanded', 'true'); resize(); }
       } else {
+        pins.forEach(layoutPin);
         try { history.replaceState(null, '', state.region ? '#region-' + state.region : location.pathname + location.search); } catch (e) { /* ignore */ }
       }
       renderPanel(); invalidate();
+    }
+    function fitDist(w, h) {
+      const wide = innerWidth >= 900, VHh = innerHeight;
+      const availW = (wide ? innerWidth - (panel.offsetWidth + 24) : innerWidth) - 32;
+      const availH = wide ? VHh - (topEl.offsetTop + topEl.offsetHeight + 8) - 32 : VHh - (topEl.offsetTop + topEl.offsetHeight) - VHh * 0.54 - 16;
+      const ch = Math.cos(controls.getPolarAngle());
+      const d = Math.max(h * (0.35 + 0.65 * ch) * VHh / (0.63 * Math.max(120, availH)), w * VHh / (0.63 * Math.max(120, availW)));
+      return Math.min(60, Math.max(controls.minDistance + 0.5, d * 1.08));
     }
     function flyToBox(x0, y0, x1, y1) {
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, size = Math.max((x1 - x0) * KX, y1 - y0);
@@ -1190,16 +1213,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     }
     function selectRegion(id, doFly) {
       state.region = id; state.sel = null;
-      drawMap();
+      pins.forEach(layoutPin); drawMap(); updateMenuUI();
       if (id) {
         const r = regById[id], b = r.bb;
-        if (doFly) {
-          const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, size = Math.max((b[2] - b[0]) * KX, b[3] - b[1]);
-          flyTo(new THREE.Vector3(toX(cx), Math.max(0, groundY(cx, cy)), toZ(cy)), Math.min(60, Math.max(6, size * 2.3)));
-        }
-        try { history.replaceState(null, '', '#region-' + id); } catch (e) { /* ignore */ }
         if (innerWidth < 900 && !document.body.classList.contains('sheet-open')) { document.body.classList.add('sheet-open'); $('#sheetbtn').setAttribute('aria-expanded', 'true'); resize(); }
+        const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+        flyTo(new THREE.Vector3(toX(cx), Math.max(0, groundY(cx, cy)), toZ(cy)), fitDist((b[2] - b[0]) * KX, b[3] - b[1]));
+        try { history.replaceState(null, '', '#region-' + id); } catch (e) { /* ignore */ }
       } else {
+        flyHome();
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
       }
       renderPanel(); invalidate();
