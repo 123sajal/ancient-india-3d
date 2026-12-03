@@ -632,8 +632,18 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     resize();
 
     // ---------- picking ----------
-    let down = null;
-    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; fly = null; controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false'); });
+    let down = null, multi = false;
+    const ptrs = new Set();
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary) ptrs.clear();
+      ptrs.add(e.pointerId);
+      // a second finger turns the gesture into a pinch; nothing in it counts as a tap
+      if (ptrs.size > 1) { multi = true; down = null; clearTimeout(clickT); }
+      else { multi = false; down = { x: e.clientX, y: e.clientY, t: performance.now() }; }
+      fly = null; controls.autoRotate = false; $('#spin').setAttribute('aria-pressed', 'false');
+    });
+    const ptrGone = (e) => { ptrs.delete(e.pointerId); };
+    canvas.addEventListener('pointercancel', (e) => { ptrGone(e); down = null; });
     canvas.addEventListener('pointermove', (e) => {
       if (e.buttons) { if (canvas.style.cursor !== 'grabbing') canvas.style.cursor = 'grabbing'; showTip(null); return; }
       const R = e.pointerType === 'touch' ? 24 : 11, x = e.clientX, y = e.clientY, h = state.hover;
@@ -654,8 +664,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     });
     canvas.addEventListener('pointerup', (e) => {
       canvas.style.cursor = state.hover ? 'pointer' : 'grab';
-      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
-      const x = e.clientX, y = e.clientY, touch = e.pointerType === 'touch';
+      ptrGone(e);
+      const touch = e.pointerType === 'touch';
+      if (multi || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > (touch ? 10 : 6) || (touch && performance.now() - down.t > 500)) { if (!ptrs.size) down = null; return; }
+      down = null;
+      const x = e.clientX, y = e.clientY;
       const act = () => {
         const p = pick(x, y, touch ? 24 : 11);
         if (p) { select(p.pl.id, true); return; }
@@ -663,7 +676,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
         if (ln) { showTip(null); select(ln, true); return; }
         const g = groundAt(x, y);
         const r = g && regionAt(g.lon, g.lat);
-        if (r) selectRegion(r.id, false);
+        if (r && r.id !== state.region) selectRegion(r.id, true);
       };
       clearTimeout(clickT);
       if (e.pointerType === 'mouse') clickT = setTimeout(act, 260); else act();
@@ -972,6 +985,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       pins.forEach(layoutPin); drawMap(); renderPanel(); invalidate();
     });
     // clear the map back to empty
+    function showRegionAll() {
+      for (const c of LAYERS) state.enabled[c] = false;
+      state.sec = null;
+      pins.forEach(layoutPin); drawMap(); updateMenuUI(); renderPanel(); invalidate();
+    }
     function clearMap() {
       for (const c of LAYERS) state.enabled[c] = false;
       state.sec = null; state.sel = null; state.region = null; state.q = ''; $('#q').value = '';
@@ -1039,8 +1057,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     }
     function groupsHTML(list, short) {
       let html = '', total = 0;
+      const anyOn = LAYERS.some((c) => state.enabled[c]);
       for (const c of LIST_ORDER) {
-        if (!state.enabled[c]) continue;
+        if (anyOn && !state.enabled[c]) continue;
         const items = list.filter((p) => p.f[c]);
         if (c === 'mjp') items.sort((a, b) => JP_ORDER.indexOf(a.jp) - JP_ORDER.indexOf(b.jp));
         else items.sort((a, b) => a.p - b.p || a.n.localeCompare(b.n));
@@ -1130,15 +1149,23 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
       const rv = [...new Set([...riversIn(r), ...sites.flatMap((p) => p.r || [])])].sort((a, b) => (RIVERS[a].rv ? 0 : 1) - (RIVERS[b].rv ? 0 : 1));
       const finds = sites.filter((p) => p.u);
       const groups = groupsHTML(sites, true);
+      const pickedC = LIST_ORDER.filter((c) => state.enabled[c] && sites.some((p) => p.f[c]));
+      const picked = LAYERS.some((c) => state.enabled[c]) ? (pickedC.length ? pickedC.map((c) => CATS[c].name.toLowerCase()).join(', ') : 'the picked layers') : '';
       body.innerHTML = `<button type="button" class="back" id="back">← Back to all of India</button>
         <h2>${esc(r.n)}</h2>
         <p class="loc">${esc(r.k)}${r.cap ? ` · Capital today: ${esc(r.cap)}` : ''}</p>
-        ${stats.length ? `<div class="rstats">${stats.map(([c, n]) => `<span style="--c:${CATS[c].color}">${icon(c)}<b>${n}</b> ${c === 'mjp' ? `Mahajanapada capital${n > 1 ? 's' : ''}` : esc(n === 1 && ONE1[c] ? ONE1[c] : CATS[c].name)}</span>`).join('')}</div>` : `<p class="empty">None of the sites on this map lie in ${esc(r.n)}.</p>`}
+        ${stats.length ? `<div class="rstats">${stats.map(([c, n]) => `<button type="button" data-layer="${c}" aria-pressed="${!!state.enabled[c]}" style="--c:${CATS[c].color}">${icon(c)}<b>${n}</b> ${c === 'mjp' ? `Mahajanapada capital${n > 1 ? 's' : ''}` : esc(n === 1 && ONE1[c] ? ONE1[c] : CATS[c].name)}</button>`).join('')}</div>${picked ? `<p class="rhint">Showing only ${esc(picked)} in ${esc(r.n)}. <button type="button" class="lnk" id="regall">Show everything in ${esc(r.n)}</button></p>${groups.html}` : '<p class="rhint">Tap a count to list and show only those places.</p>'}` : `<p class="empty">None of the sites on this map lie in ${esc(r.n)}.</p>`}
         ${jps.length ? `<section class="facet" style="--c:${CATS.mjp.color}"><h4>${icon('mjp')}Mahajanapadas here</h4><ul class="jpl">${jps.map((n) => { const caps = PLACES.filter((p) => p.jp === n && p.f.mjp); return `<li><b>${esc(n)}</b> — capital${caps.length > 1 ? 's' : ''} ${caps.map((p) => `<button type="button" class="lnk" data-id="${p.id}">${esc(p.n)}</button>`).join(', ')}</li>`; }).join('')}</ul></section>` : ''}
         ${finds.length ? `<section class="facet kfs" style="--c:var(--accent)"><h4>Key finds from sites here</h4><ul class="kf">${finds.map((p) => `<li><button type="button" data-id="${p.id}"><b>${esc(p.n)}</b><span>${esc(Object.values(p.u).flat().slice(0, 3).join(' · '))}</span></button></li>`).join('')}</ul></section>` : ''}
         ${rv.length ? `<section class="rivers"><h4>${RV_ICON}Rivers in ${esc(r.n)}</h4>${rv.map(riverRow).join('')}</section>` : ''}
-        ${groups.total ? `<h5>All sites in ${esc(r.n)}</h5>${groups.html}` : ''}`;
+        ${groups.total && !picked ? `<h5>All sites in ${esc(r.n)}</h5>${groups.html}` : ''}`;
       $('#back').addEventListener('click', () => selectRegion(null));
+      for (const b of body.querySelectorAll('[data-layer]')) b.addEventListener('click', () => {
+        const c = b.dataset.layer;
+        // tapping the only picked count again goes back to everything in the state
+        if (state.enabled[c] && LAYERS.filter((x) => state.enabled[x]).length === 1) showRegionAll(); else show(c);
+      });
+      const ra = $('#regall'); if (ra) ra.addEventListener('click', showRegionAll);
       body.scrollTop = 0;
     }
     function renderDetail(pl) {
