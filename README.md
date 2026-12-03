@@ -3,8 +3,8 @@
 An interactive 3D relief map of the Indian subcontinent with three sections, chosen from the menu bar at the top left:
 
 - **Ancient History**: Harappan, Jain, Palaeolithic, Mesolithic, Neolithic and Buddhist sites, and the 16 Mahajanapadas with their capitals (unique finds for Harappan and Neolithic sites)
-- **Geography**: mountain peaks and ranges, mountain passes, and river systems with their tributaries and distributaries (present and Rigvedic names)
-- **Environment**: national parks, all 58 tiger reserves, wetlands, all 103 Ramsar sites (as of 15 October 2026), wildlife sanctuaries and lakes
+- **Geography**: mountain peaks (range by range, with the highest peak of each state and hill range) and ranges, mountain passes, and river systems with their tributaries and distributaries (present and Rigvedic names)
+- **Environment**: India's national parks (state by state), all 58 tiger reserves, wetlands, all 103 Ramsar sites (as of 15 October 2026), wildlife sanctuaries and lakes
 
 With nothing picked, everything is shown together. Picking a menu item shows only that layer. Click any pin, river, mountain range or state for details.
 

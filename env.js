@@ -65,7 +65,7 @@ for (const [n, st, yr, area, tig, lat, lon] of TR) {
   add('tr-' + slug(n), n, st, lat, lon, 'tgr', `Tiger reserve, notified ${yr}. Area about ${area.toLocaleString('en-IN')} km²${tig > 0 ? `; ${tig} tigers in the 2022 estimate` : ''}.${TR_NOTE[n] ? ' ' + TR_NOTE[n] : ''}`, famous ? 1 : 2);
 }
 
-// ---------- National parks (selection; merged with the tiger reserve of the same name where they overlap) ----------
+// ---------- National parks (state by state; merged with the tiger reserve of the same name where they overlap) ----------
 const NP = [
   ['tr-corbett', 'Corbett', 'Uttarakhand', 29.549, 78.935, 'Jim Corbett National Park: India’s first national park (1936, as Hailey National Park).', 1],
   ['tr-kaziranga', 'Kaziranga', 'Assam', 26.667, 93.35, 'Kaziranga National Park: two-thirds of the world’s one-horned rhinos. UNESCO World Heritage Site (1985).', 1],
@@ -147,6 +147,36 @@ const NP = [
   ['np-kbr', 'Kasu Brahmananda Reddy', 'Telangana', 17.42, 78.42, 'National park inside Hyderabad.', 3],
   ['tr-anamalai', 'Anamalai', 'Tamil Nadu', 10.417, 77.057, 'Indira Gandhi (Anamalai) National Park.', 2],
   ['tr-sanjay-dubri', 'Sanjay-Dubri', 'Madhya Pradesh', 23.885, 82.055, 'Sanjay National Park.', 3],
+  // Remaining national parks, state by state
+  ['np-middle-button', 'Middle Button Island', 'Andaman and Nicobar Islands', 12.27, 93.02, 'One of the three tiny Button Island national parks near Swaraj Dweep (Havelock).', 3],
+  ['np-north-button', 'North Button Island', 'Andaman and Nicobar Islands', 12.32, 93.07, 'One of the three tiny Button Island national parks near Swaraj Dweep (Havelock).', 3],
+  ['np-mount-harriet', 'Mount Manipur (Mount Harriet)', 'Andaman and Nicobar Islands', 11.71, 92.73, 'Renamed Mount Manipur National Park in 2021. The view of North Bay Island from its summit was on the old ₹20 note.', 3],
+  ['np-rani-jhansi', 'Rani Jhansi Marine', 'Andaman and Nicobar Islands', 12.05, 93.05, 'Marine national park in Ritchie’s Archipelago; mangroves and coral reefs.', 3],
+  ['np-rajiv-gandhi-ap', 'Rajiv Gandhi (Rameswaram)', 'Andhra Pradesh', 14.73, 78.53, 'Small national park in YSR Kadapa district.', 3],
+  ['np-mouling', 'Mouling', 'Arunachal Pradesh', 28.65, 95.05, 'Siang valley; takin, red panda and clouded leopard.', 3],
+  ['tr-pench-maharashtra', 'Pench (Maharashtra)', 'Maharashtra', 21.74, 79.33, 'Pench National Park (Maharashtra side), across the Pench river from the MP park.', 3],
+  ['np-nawegaon', 'Nawegaon', 'Maharashtra', 20.93, 80.1, 'Nawegaon lake and bird sanctuary; part of the Navegaon-Nagzira Tiger Reserve.', 2],
+  ['np-inderkilla', 'Inderkilla', 'Himachal Pradesh', 31.9, 77.15, 'Kullu district, notified 2010.', 3],
+  ['np-khirganga', 'Khirganga', 'Himachal Pradesh', 31.98, 77.52, 'Parvati valley, Kullu; hot springs at Khirganga.', 3],
+  ['np-simbalbara', 'Simbalbara (Col. Sher Jung)', 'Himachal Pradesh', 30.45, 77.48, 'Sal forests in the Paonta valley, Sirmaur; goral and sambar.', 3],
+  ['np-kishtwar', 'Kishtwar', 'Jammu and Kashmir', 33.58, 75.95, 'Upper Chenab catchment; snow leopard, musk deer.', 2],
+  ['np-kazinag', 'Kazinag', 'Jammu and Kashmir', 34.18, 74.15, 'Near Uri on the LoC; markhor.', 3],
+  ['np-salim-ali', 'Salim Ali (City Forest)', 'Jammu and Kashmir', 34.08, 74.84, 'Srinagar; still on the list though most of it was turned into a golf course.', 3],
+  ['np-anamudi-shola', 'Anamudi Shola', 'Kerala', 10.25, 77.2, 'Shola forests of the Munnar hills (2003).', 3],
+  ['np-mathikettan-shola', 'Mathikettan Shola', 'Kerala', 10.0, 77.23, 'Cardamom Hills, Idukki; elephant corridor.', 3],
+  ['np-pambadum-shola', 'Pambadum Shola', 'Kerala', 10.13, 77.25, 'Smallest national park in Kerala.', 3],
+  ['np-van-vihar', 'Van Vihar', 'Madhya Pradesh', 23.23, 77.37, 'National park and zoo beside the Upper Lake, Bhopal.', 3],
+  ['np-ghughua', 'Mandla Plant Fossils (Ghughua)', 'Madhya Pradesh', 23.15, 80.98, 'Plant fossils about 65 million years old, Dindori district.', 2],
+  ['np-dinosaur-fossils', 'Dinosaur Fossils (Bagh)', 'Madhya Pradesh', 22.4, 74.9, 'Dhar district; dinosaur eggs and nests of the Cretaceous period.', 3],
+  ['np-sirohi', 'Sirohi (Shirui)', 'Manipur', 25.1, 94.47, 'Ukhrul district; the only home of the Shirui lily, Manipur’s state flower.', 2],
+  ['np-murlen', 'Murlen', 'Mizoram', 23.65, 93.3, 'Champhai district, near the Myanmar border.', 3],
+  ['tr-sariska', 'Sariska', 'Rajasthan', 27.318, 76.437, 'Sariska National Park (1982), Aravalli hills, Alwar.', 2],
+  ['np-mahavir-harina', 'Mahavir Harina Vanasthali', 'Telangana', 17.33, 78.6, 'Deer park on the edge of Hyderabad; blackbuck.', 3],
+  ['np-mrugavani', 'Mrugavani', 'Telangana', 17.35, 78.28, 'Chilkur, near Hyderabad.', 3],
+  ['np-bison', 'Bison (Rajbari)', 'Tripura', 23.27, 91.45, 'Inside the Trishna sanctuary; Indian gaur (bison).', 3],
+  ['np-govind', 'Govind', 'Uttarakhand', 31.1, 78.2, 'Govind Pashu Vihar, Uttarkashi; snow leopard project; the Tons and Supin rivers.', 3],
+  ['np-gorumara', 'Gorumara', 'West Bengal', 26.73, 88.8, 'Dooars grassland on the Murti and Jaldhaka rivers; one-horned rhino.', 2],
+  ['tr-buxa', 'Buxa', 'West Bengal', 26.65, 89.58, 'Buxa National Park, within the tiger reserve; Buxa fort.', 3],
 ];
 for (const [id, n, st, lat, lon, t, p] of NP) add(id, n, st, lat, lon, 'ntp', t, p);
 

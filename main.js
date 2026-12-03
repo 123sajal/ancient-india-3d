@@ -10,10 +10,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   Object.assign(CATS, {
-    mtn: { name: 'Mountains', long: 'Mountain peaks and ranges', color: '#495057', era: 'Highest peaks with heights; ranges are drawn as brown ridgelines', shape: 'peak' },
+    mtn: { name: 'Mountains', long: 'Mountain peaks and ranges', color: '#495057', era: 'Peaks range by range (Karakoram, Himalaya, North-East, Aravalli, Vindhya, Satpura, Western and Eastern Ghats, islands) with heights; ranges are drawn as brown ridgelines', shape: 'peak' },
     pas: { name: 'Passes', long: 'Mountain passes and gaps', color: '#c92a2a', era: 'Through the Himalaya, the north-west frontier and the Western Ghats', shape: 'ring' },
     riv: { name: 'Rivers & tributaries', long: 'Rivers, tributaries and distributaries', color: '#1c7ed6', era: 'Each river system with its left- and right-bank tributaries and distributaries', shape: 'wave' },
-    ntp: { name: 'National parks', long: 'National parks', color: '#5c940d', era: 'A selection of about 80 of India’s 106 national parks', shape: 'tree' },
+    ntp: { name: 'National parks', long: 'National parks', color: '#5c940d', era: 'India’s national parks, state by state (locations approximate)', shape: 'tree' },
     tgr: { name: 'Tiger reserves', long: 'Tiger reserves', color: '#f76707', era: 'All 58 tiger reserves under Project Tiger (NTCA list, October 2026)', shape: 'sphere' },
     wet: { name: 'Wetlands', long: 'Other important wetlands', color: '#0ca678', era: 'Salt marshes, mangroves and lagoons; Ramsar sites are a separate layer', shape: 'pill' },
     ram: { name: 'Ramsar sites', long: 'Ramsar sites', color: '#1971c2', era: 'All 103 Wetlands of International Importance in India (as of 15 October 2026)', shape: 'drop' },
