@@ -15,20 +15,21 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     riv: { name: 'Rivers & tributaries', long: 'Rivers, tributaries and distributaries', color: '#1c7ed6', era: 'Each river system with its left- and right-bank tributaries and distributaries', shape: 'wave' },
     ntp: { name: 'National parks', long: 'National parks', color: '#5c940d', era: 'India’s national parks, state by state (locations approximate)', shape: 'tree' },
     tgr: { name: 'Tiger reserves', long: 'Tiger reserves', color: '#f76707', era: 'All 58 tiger reserves under Project Tiger (NTCA list, October 2026)', shape: 'sphere' },
+    ele: { name: 'Elephant reserves', long: 'Elephant reserves', color: '#9775fa', era: 'All 33 elephant reserves under Project Elephant, in 14 states (locations approximate)', shape: 'eleph' },
     wet: { name: 'Wetlands', long: 'Other important wetlands', color: '#0ca678', era: 'Salt marshes, mangroves and lagoons; Ramsar sites are a separate layer', shape: 'pill' },
     ram: { name: 'Ramsar sites', long: 'Ramsar sites', color: '#1971c2', era: 'All 103 Wetlands of International Importance in India (as of 15 October 2026)', shape: 'drop' },
     wls: { name: 'Wildlife sanctuaries', long: 'Wildlife sanctuaries', color: '#8d5b2e', era: 'A selection of well-known sanctuaries', shape: 'penta' },
     lak: { name: 'Lakes', long: 'Lakes', color: '#4dabf7', era: 'Natural lakes, lagoons and major reservoirs', shape: 'disc' },
   });
-  const ONE = { mtn: 'Mountain peak', pas: 'Mountain pass', ntp: 'National park', tgr: 'Tiger reserve', wet: 'Wetland', ram: 'Ramsar site', wls: 'Wildlife sanctuary', lak: 'Lake' };
-  const ONE1 = { mtn: 'Mountain', pas: 'Pass', ntp: 'National park', tgr: 'Tiger reserve', wet: 'Wetland', ram: 'Ramsar site', wls: 'Wildlife sanctuary', lak: 'Lake' };
+  const ONE = { mtn: 'Mountain peak', pas: 'Mountain pass', ntp: 'National park', tgr: 'Tiger reserve', ele: 'Elephant reserve', wet: 'Wetland', ram: 'Ramsar site', wls: 'Wildlife sanctuary', lak: 'Lake' };
+  const ONE1 = { mtn: 'Mountain', pas: 'Pass', ntp: 'National park', tgr: 'Tiger reserve', ele: 'Elephant reserve', wet: 'Wetland', ram: 'Ramsar site', wls: 'Wildlife sanctuary', lak: 'Lake' };
   const SECTIONS = [
     { id: 'his', n: 'Ancient History', layers: ['har', 'jai', 'pal', 'mes', 'neo', 'bud', 'mjp'] },
     { id: 'geo', n: 'Geography', layers: ['mtn', 'pas', 'riv'] },
-    { id: 'env', n: 'Environment', layers: ['ntp', 'tgr', 'wet', 'ram', 'wls', 'lak'] },
+    { id: 'env', n: 'Environment', layers: ['ntp', 'tgr', 'ele', 'wet', 'ram', 'wls', 'lak'] },
   ];
-  const ORDER = ['mjp', 'bud', 'jai', 'har', 'neo', 'mes', 'pal', 'tgr', 'ntp', 'wls', 'ram', 'wet', 'lak', 'mtn', 'pas'];
-  const LAYERS = ['pal', 'mes', 'neo', 'har', 'mjp', 'bud', 'jai', 'mtn', 'pas', 'riv', 'ntp', 'tgr', 'wls', 'wet', 'ram', 'lak'];
+  const ORDER = ['mjp', 'bud', 'jai', 'har', 'neo', 'mes', 'pal', 'tgr', 'ele', 'ntp', 'wls', 'ram', 'wet', 'lak', 'mtn', 'pas'];
+  const LAYERS = ['pal', 'mes', 'neo', 'har', 'mjp', 'bud', 'jai', 'mtn', 'pas', 'riv', 'ntp', 'tgr', 'ele', 'wls', 'wet', 'ram', 'lak'];
   const LIST_ORDER = LAYERS;
   const RIVERS = {};
   for (const k in RIVERS0) RIVERS[k] = { ...RIVERS0[k], ...(RIVERS2[k] || {}) };
@@ -65,6 +66,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     wave: '<path d="M1 5.2c2-2 4-2 6 0s4 2 6 0v3.6c-2 2-4 2-6 0s-4-2-6 0z"/>',
     tree: '<path d="M7 1l4.6 7H9.2l3 4.5H1.8l3-4.5H2.4z"/>',
     sphere: '<circle cx="7" cy="7" r="5"/>',
+    eleph: '<ellipse cx="3" cy="5.2" rx="2.7" ry="3.7"/><ellipse cx="11" cy="5.2" rx="2.7" ry="3.7"/><path d="M4 4.6a3 3 0 0 1 6 0c0 2-1.7 3-1.7 5.2V13H5.7V9.8C5.7 7.6 4 6.6 4 4.6z"/>',
     pill: '<rect x="1" y="4.5" width="12" height="5" rx="2.5"/>',
     drop: '<path d="M7 1.5S2.8 6.4 2.8 9a4.2 4.2 0 0 0 8.4 0C11.2 6.4 7 1.5 7 1.5z"/>',
     penta: '<path d="M7 1.5l5.5 4-2.1 6.5H3.6L1.5 5.5z"/>',
@@ -309,6 +311,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
     SH.ring = new THREE.TorusGeometry(0.1, 0.035, 8, 22);
     SH.tree = new THREE.ConeGeometry(0.12, 0.3, 7);
     SH.sphere = new THREE.SphereGeometry(0.115, 18, 12);
+    { // elephant head: skull, two flat ears and a trunk
+      const ear = (s) => { const g = new THREE.SphereGeometry(0.095, 12, 8); g.scale(0.85, 1.15, 0.25); g.translate(s * 0.12, 0.03, -0.01); return g; };
+      const skull = new THREE.SphereGeometry(0.095, 14, 10);
+      const trunk = new THREE.CylinderGeometry(0.045, 0.025, 0.2, 8); trunk.translate(0, -0.12, 0.05);
+      SH.eleph = mergeGeometries([skull, ear(-1), ear(1), trunk]);
+    }
     SH.pill = new THREE.CapsuleGeometry(0.06, 0.16, 4, 10); SH.pill.rotateZ(Math.PI / 2);
     SH.drop = new THREE.LatheGeometry([[0, -0.11], [0.06, -0.09], [0.095, -0.05], [0.1, 0], [0.08, 0.05], [0.045, 0.1], [0, 0.16]].map(([x, y]) => new THREE.Vector2(x, y)), 18);
     SH.penta = new THREE.DodecahedronGeometry(0.13);

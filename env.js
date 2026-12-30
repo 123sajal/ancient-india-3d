@@ -1,4 +1,4 @@
-// Environment layer data: tiger reserves (58, NTCA list as of Oct 2026), Ramsar sites (103, as of 15 Oct 2026),
+// Environment layer data: tiger reserves (58, NTCA list as of Oct 2026), elephant reserves (33), Ramsar sites (103, as of 15 Oct 2026),
 // national parks, wildlife sanctuaries, wetlands and lakes. Coordinates are approximate (site centre / nearest town).
 // Each entry: [id, name, state, lat, lon, label priority 1-3]. Facets are added by layer below.
 
@@ -63,6 +63,48 @@ const TR_NOTE = {
 for (const [n, st, yr, area, tig, lat, lon] of TR) {
   const famous = ['Corbett', 'Kanha', 'Ranthambore', 'Sundarbans', 'Kaziranga', 'Bandhavgarh', 'Periyar', 'Bandipur', 'Tadoba-Andhari', 'Manas'].includes(n);
   add('tr-' + slug(n), n, st, lat, lon, 'tgr', `Tiger reserve, notified ${yr}. Area about ${area.toLocaleString('en-IN')} km²${tig > 0 ? `; ${tig} tigers in the 2022 estimate` : ''}.${TR_NOTE[n] ? ' ' + TR_NOTE[n] : ''}`, famous ? 1 : 2);
+}
+
+// ---------- Elephant reserves: name, state, notified, area km², lat, lon, note ----------
+// Source: "Elephant Reserves of India: an atlas", version 2 (Project Elephant, MoEF&CC and WII, 2023). Pins are approximate centres.
+const ER = [
+  ['Rayala', 'Andhra Pradesh', 2003, 766, 13.2, 78.65, 'Includes the Koundinya Wildlife Sanctuary.'],
+  ['Kameng', 'Arunachal Pradesh', 2002, 1892, 27.12, 92.6, 'Includes the Pakke, Eaglenest and Sessa Orchid sanctuaries; adjoins the Sonitpur reserve of Assam.'],
+  ['South Arunachal', 'Arunachal Pradesh', 2008, 1957.5, 27.25, 95.85, 'Around Deomali and Changlang, towards Namdapha.'],
+  ['Chirang-Ripu', 'Assam', 2003, 2600, 26.68, 90.35, 'Along the Bhutan border; includes Manas National Park.'],
+  ['Dhansiri-Lungding', 'Assam', 2003, 2740, 25.75, 93.15, 'Forests between the Dhansiri valley and Lumding.'],
+  ['Dihing-Patkai', 'Assam', 2003, 937, 27.28, 95.45, 'Lowland rainforest of upper Assam.'],
+  ['Kaziranga-Karbi Anglong', 'Assam', 2003, 3270, 26.4, 93.4, 'Joins the Kaziranga floodplain to the Karbi Anglong hills.'],
+  ['Sonitpur', 'Assam', 2003, 1420, 26.88, 92.5, 'Includes Nameri National Park and the Sonai Rupai sanctuary.'],
+  ['Sarguja-Jashpur', 'Chhattisgarh', 2011, 1143.34, 23.5, 83.2, 'Also called Badalkhol-Tamor Pingla; made up of the Semarsot, Tamor Pingla and Badalkhol sanctuaries.'],
+  ['Lemru', 'Chhattisgarh', 2021, 1995.48, 22.65, 82.95, 'Forests of Korba, Katghora, Surguja and Dharamjaigarh.'],
+  ['Singhbhum', 'Jharkhand', 2001, 13440, 22.5, 85.6, 'Largest elephant reserve in India. Includes the Dalma sanctuary and the Saranda sal forest.'],
+  ['Dandeli', 'Karnataka', 2015, 2321.1, 15.1, 74.65, 'Overlaps the Kali Tiger Reserve.'],
+  ['Mysuru', 'Karnataka', 2002, 8055.94, 11.9, 76.4, 'Second-largest elephant reserve; includes Bandipur, Nagarhole, BRT and Bhadra tiger reserves.'],
+  ['Anamudi', 'Kerala', 2002, 3728, 10.2, 76.85, 'Includes Eravikulam National Park and the Parambikulam, Peechi, Chinnar and Idukki sanctuaries.'],
+  ['Nilambur', 'Kerala', 2002, 1419, 11.25, 76.38, 'Northern Kerala, next to the Nilgiris.'],
+  ['Periyar', 'Kerala', 2002, 3742, 9.35, 77.05, 'Larger than the Periyar Tiger Reserve, which has its own pin.'],
+  ['Wayanad', 'Kerala', 2002, 1200, 11.78, 76.05, 'Borders the elephant forests of Karnataka.'],
+  ['Mahanadi', 'Odisha', 2002, 1038.3, 20.65, 84.75, 'Around Satkosia, on the Mahanadi gorge.'],
+  ['Mayurbhanj', 'Odisha', 2001, 3213.8, 21.97, 86.45, 'Around the Similipal hills.'],
+  ['Sambalpur', 'Odisha', 2002, 426.9, 21.45, 84.37, 'Forests north-east of Sambalpur.'],
+  ['Garo Hills', 'Meghalaya', 2001, 3500, 25.45, 90.4, 'Around the Nokrek and Balpakram national parks.'],
+  ['Intanki', 'Nagaland', 2005, 202, 25.6, 93.45, 'Around the Intanki (Ntangki) National Park.'],
+  ['Singphan', 'Nagaland', 2018, 23.57, 26.92, 94.89, 'Smallest elephant reserve in India, in Mon district.'],
+  ['Nilgiri', 'Tamil Nadu', 2003, 4663, 11.62, 77.0, 'Largest elephant reserve of Tamil Nadu; the link between the Western and Eastern Ghats.'],
+  ['Coimbatore', 'Tamil Nadu', 2003, 566, 11.12, 76.8, 'Foothills west of Coimbatore.'],
+  ['Anamalai', 'Tamil Nadu', 2003, 1457, 10.38, 77.2, 'Adjoins the Anamudi reserve of Kerala.'],
+  ['Srivilliputhur', 'Tamil Nadu', 2003, 1249.1, 9.53, 77.52, 'Adjoins the Periyar reserve of Kerala.'],
+  ['Agasthyamalai', 'Tamil Nadu', 2022, 1197.48, 8.55, 77.38, 'Notified in August 2022, as the 32nd elephant reserve.'],
+  ['Uttar Pradesh', 'Uttar Pradesh', 2009, 744.1, 29.65, 78.38, 'Foothill forests next to the Shivalik reserve of Uttarakhand.'],
+  ['Terai', 'Uttar Pradesh', 2022, 3072.35, 28.4, 80.4, 'Newest (33rd) elephant reserve, around Dudhwa and Pilibhit.'],
+  ['Shivalik', 'Uttarakhand', 2002, 5405.07, 29.32, 79.28, 'Foothill forests from the Yamuna to the Sharda, including Rajaji and Corbett.'],
+  ['Eastern Dooars', 'West Bengal', 2002, 978, 26.72, 89.35, 'Foothill forests including Buxa, Jaldapara and Gorumara.'],
+  ['Mayurjharna', 'West Bengal', 2002, 414, 22.65, 86.77, 'South-western Bengal, next to the Singhbhum reserve.'],
+];
+for (const [n, st, yr, area, lat, lon, note] of ER) {
+  const famous = ['Singhbhum', 'Mysuru', 'Nilgiri', 'Shivalik', 'Kaziranga-Karbi Anglong', 'Garo Hills', 'Terai', 'Agasthyamalai'].includes(n);
+  add('er-' + slug(n), n + ' Elephant Reserve', st, lat, lon, 'ele', `Elephant reserve, notified ${yr}. Area about ${area.toLocaleString('en-IN')} km². ${note}`, famous ? 1 : 2);
 }
 
 // ---------- National parks (state by state; merged with the tiger reserve of the same name where they overlap) ----------
